@@ -1,0 +1,51 @@
+"""SQLite 연결과 스키마 (스펙 §8)."""
+
+import sqlite3
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS jobs (
+  id TEXT PRIMARY KEY,
+  type TEXT NOT NULL,
+  state TEXT NOT NULL,
+  request_json TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  started_at TEXT,
+  completed_at TEXT,
+  current_step TEXT,
+  requires_user_action INTEGER NOT NULL DEFAULT 0,
+  user_action_reason TEXT,
+  approval_required INTEGER NOT NULL DEFAULT 1,
+  approved_at TEXT,
+  submit_attempted_at TEXT,
+  submit_confirmed INTEGER NOT NULL DEFAULT 0,
+  baseline_snapshot_json TEXT,
+  result_json TEXT,
+  error_code TEXT,
+  error_message TEXT,
+  retry_count INTEGER NOT NULL DEFAULT 0,
+  app_version TEXT NOT NULL DEFAULT '',
+  locator_catalog_version TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS job_events (
+  job_id TEXT NOT NULL,
+  sequence INTEGER NOT NULL,
+  occurred_at TEXT NOT NULL,
+  event_type TEXT NOT NULL,
+  old_state TEXT,
+  new_state TEXT,
+  payload_json TEXT,
+  PRIMARY KEY (job_id, sequence)
+);
+"""
+
+
+def connect(db_path: Path) -> sqlite3.Connection:
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.executescript(SCHEMA)
+    return conn

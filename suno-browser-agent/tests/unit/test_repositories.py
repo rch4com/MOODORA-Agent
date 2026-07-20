@@ -1,0 +1,77 @@
+import pytest
+
+from core.types import JobState, JobType
+from persistence.database import connect
+from persistence.models import Job
+from persistence.repositories import JobRepository
+
+
+@pytest.fixture
+def repo(tmp_path):
+    conn = connect(tmp_path / "db" / "agent.sqlite3")
+    yield JobRepository(conn)
+    conn.close()
+
+
+def make_job() -> Job:
+    return Job.new(
+        JobType.GENERATE,
+        {"prompt": "rainy night jazz", "instrumental": True},
+        approval_required=True,
+        app_version="0.1.0",
+        catalog_version="2026.07.1",
+    )
+
+
+def test_new_job_defaults():
+    job = make_job()
+    assert job.id.startswith("job_")
+    assert job.state == JobState.DRAFT
+    assert job.submit_confirmed is False
+    assert '"prompt"' in job.request_json
+
+
+def test_create_and_get_roundtrip(repo):
+    job = make_job()
+    repo.create(job)
+    loaded = repo.get(job.id)
+    assert loaded is not None
+    assert loaded.id == job.id
+    assert loaded.type == JobType.GENERATE
+    assert loaded.state == JobState.DRAFT
+    assert loaded.request_json == job.request_json
+    assert loaded.approval_required is True
+
+
+def test_get_missing_returns_none(repo):
+    assert repo.get("job_missing") is None
+
+
+def test_save_updates_state(repo):
+    job = make_job()
+    repo.create(job)
+    job.state = JobState.QUEUED
+    repo.save(job)
+    assert repo.get(job.id).state == JobState.QUEUED
+
+
+def test_events_sequence_is_append_only(repo):
+    job = make_job()
+    repo.create(job)
+    repo.append_event(job.id, "created", None, JobState.DRAFT)
+    repo.append_event(job.id, "state_changed", JobState.DRAFT, JobState.QUEUED)
+    events = repo.events(job.id)
+    assert [e["sequence"] for e in events] == [1, 2]
+    assert events[1]["old_state"] == "draft"
+    assert events[1]["new_state"] == "queued"
+
+
+def test_list_jobs_filters_by_state(repo):
+    a, b = make_job(), make_job()
+    repo.create(a)
+    repo.create(b)
+    b.state = JobState.QUEUED
+    repo.save(b)
+    queued = repo.list_jobs(state=JobState.QUEUED)
+    assert [j.id for j in queued] == [b.id]
+    assert len(repo.list_jobs()) == 2
