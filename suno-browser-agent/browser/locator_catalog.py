@@ -64,6 +64,6 @@ class LocatorCatalog:
 
     def candidates(self, page: str, element: str) -> list[LocatorSpec]:
         try:
-            return self._pages[page][element]
+            return list(self._pages[page][element])
         except KeyError:
             raise LocatorNotFoundError(f"{page}.{element}") from None

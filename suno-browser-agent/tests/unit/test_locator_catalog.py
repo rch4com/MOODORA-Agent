@@ -46,3 +46,10 @@ def test_missing_version_rejected(tmp_path):
     bad.write_text(json.dumps({"pages": {}}), encoding="utf-8")
     with pytest.raises(ConfigurationError):
         LocatorCatalog.load(bad)
+
+
+def test_candidates_returns_copy():
+    catalog = LocatorCatalog.default()
+    specs = catalog.candidates("create", "prompt_input")
+    specs.clear()
+    assert len(catalog.candidates("create", "prompt_input")) == 2
