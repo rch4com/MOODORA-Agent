@@ -6,8 +6,8 @@
 - 선행 문서:
   - `docs/1차 AI_Music_Factory_기획서.md`
   - `docs/1차 AI_Music_Factory_개발_상세_요구사항.md`
-  - `docs/2차 Suno_Browser_Automation_01_Product_Planning_KO.md`
-  - `docs/2차 Suno_Browser_Automation_02_Development_Requirements_KO.md`
+  - `docs/2차 Suno_Browser_Automation_01_Product_Planning_KO.md` (이하 "2차 기획서")
+  - `docs/2차 Suno_Browser_Automation_02_Development_Requirements_KO.md` (이하 "2차 요구사항")
 - 디자인 참조: `design-md/awesome-design-md/figma/DESIGN.md`
 - 벤치마킹: https://github.com/AceDataCloud/SunoMCP (MIT, 커밋 `0473b0b`)
 
@@ -72,7 +72,7 @@ Blueprint·가사를 생성하여 본 에이전트의 MCP 도구를 직접 호�
 단일 프로세스. Claude Code/Codex가 stdio로 MCP 서버를 기동하면 서버가
 Playwright 브라우저·작업 큐·SQLite를 모두 소유한다. 클라이언트 종료 시
 브라우저도 종료되지만 모든 상태가 SQLite에 있어 재시작 시 복구된다
-(2차 문서 §22.3). `SunoBrowserClient`를 Protocol로 분리하여 향후 데몬
+(2차 요구사항 §22.3). `SunoBrowserClient`를 Protocol로 분리하여 향후 데몬
 분리가 필요해지면 IPC 구현으로 교체할 수 있는 여지를 남긴다.
 
 ### 4.2 디렉터리 구조
@@ -134,8 +134,8 @@ MCP 호출 → Job 영속화(DRAFT→QUEUED), 즉시 job_id 반환
    → COMPLETED
 ```
 
-- Job 상태 Enum·필수 필드·전환 규칙은 2차 문서 §12를 그대로 채택한다.
-- 완료 조건은 2차 문서 §11.1(파일 존재·크기>0·SHA-256·Manifest)을 따른다.
+- Job 상태 Enum·필수 필드·전환 규칙은 2차 요구사항 §12를 그대로 채택한다.
+- 완료 조건은 2차 기획서 §11.1(파일 존재·크기>0·SHA-256·Manifest)을 따른다.
   미리듣기 URL만으로 완료 처리하지 않는다.
 - 재시작 복구: `SUBMITTING`~`DOWNLOADING`·`USER_ACTION_REQUIRED` 상태를
   복구 대상으로 조회하고, `SUBMITTING`은 재클릭 없이 화면 조사로 제출
@@ -145,7 +145,7 @@ MCP 호출 → Job 영속화(DRAFT→QUEUED), 즉시 job_id 반환
 
 ## 6. MCP 도구 (10종)
 
-2차 문서 §17의 9종에 승인용 1종을 추가한다(데스크톱 UI 부재 보완).
+2차 요구사항 §17의 9종에 승인용 1종을 추가한다(데스크톱 UI 부재 보완).
 
 | 도구 | 역할 |
 |---|---|
@@ -161,12 +161,12 @@ MCP 호출 → Job 영속화(DRAFT→QUEUED), 즉시 job_id 반환
 | `suno_list_capabilities` | 화면에서 탐지한 모델·모드·옵션 반환 |
 
 모든 도구는 공통 Envelope(`success / tool / data / error /
-requires_user_action / user_action`)를 반환한다(2차 문서 §17.2).
+requires_user_action / user_action`)를 반환한다(2차 요구사항 §17.2).
 stdout에는 MCP 프로토콜 외 출력을 금지하고 로그는 stderr·파일로 보낸다.
 
 ## 7. 오류 처리와 사용자 개입
 
-- 예외 계층: 2차 문서 §20 `SunoBrowserError` 트리 채택. 오류 코드는
+- 예외 계층: 2차 요구사항 §20 `SunoBrowserError` 트리 채택. 오류 코드는
   대문자 Snake Case, 사용자 조치 가능 여부를 구분하며, MCP 응답에는
   Stack Trace 대신 `diagnostic_id`를 전달한다.
 - 사용자 개입: CAPTCHA·재로그인·약관은 실패가 아니라
@@ -183,7 +183,7 @@ stdout에는 MCP 프로토콜 외 출력을 금지하고 로그는 stderr·파�
 
 - SQLite 테이블: `jobs`, `job_events`(append-only), `result_items`,
   `downloads`, `approvals`, `capability_snapshots`, `app_settings`
-- 출력 구조·Manifest 스키마는 2차 문서 §16.3~16.4를 따른다
+- 출력 구조·Manifest 스키마는 2차 요구사항 §16.3~16.4를 따른다
   (기본 출력: `%USERPROFILE%\Music\MySuno`)
 - SQLite에 비밀번호·Cookie·토큰을 저장하지 않는다.
   자격증명은 브라우저 프로필 우선, 필요 시 Windows Credential Manager.
@@ -221,7 +221,7 @@ RED→GREEN→REFACTOR 사이클로 구현한다. 실패하는 테스트를 먼�
 
 ## 11. 보안·라이선스 원칙 (요약)
 
-2차 문서 §25~26을 그대로 채택한다. 핵심:
+2차 요구사항 §25~26을 그대로 채택한다. 핵심:
 
 - 평문 자격증명 저장 금지, 로그에 Cookie·토큰 금지
 - CAPTCHA 자동 해결·지문 위장·프록시 회전 기능 없음
@@ -242,7 +242,7 @@ RED→GREEN→REFACTOR 사이클로 구현한다. 실패하는 테스트를 먼�
 
 ## 13. MVP 인수 기준
 
-2차 문서 §30의 기능·보안·품질 체크리스트를 그대로 인수 기준으로 채택하되,
+2차 요구사항 §30의 기능·보안·품질 체크리스트를 그대로 인수 기준으로 채택하되,
 다음을 조정한다.
 
 - 데스크톱 UI 관련 항목 제외 (승인·재개는 MCP 도구 + 토스트로 대체)
