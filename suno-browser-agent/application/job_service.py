@@ -1,0 +1,86 @@
+"""Job 생명주기 서비스. 상태 전환은 이 클래스의 transition()에서만 수행한다."""
+
+from application.state_machine import ensure_transition
+from core.exceptions import (
+    InvalidStateTransitionError,
+    SubmitStateUnknownError,
+    SunoBrowserError,
+)
+from core.types import JobState, JobType
+from persistence.models import Job, utcnow
+from persistence.repositories import JobRepository
+
+
+class JobService:
+    def __init__(self, repo: JobRepository, app_version: str, catalog_version: str):
+        self.repo = repo
+        self._app_version = app_version
+        self._catalog_version = catalog_version
+
+    def create_job(
+        self,
+        job_type: JobType,
+        request: dict,
+        approval_required: bool = True,
+    ) -> Job:
+        job = Job.new(
+            job_type,
+            request,
+            approval_required=approval_required,
+            app_version=self._app_version,
+            catalog_version=self._catalog_version,
+        )
+        self.repo.create(job)
+        self.repo.append_event(job.id, "created", None, JobState.DRAFT)
+        return self.transition(job, JobState.QUEUED)
+
+    def transition(
+        self,
+        job: Job,
+        new_state: JobState,
+        current_step: str | None = None,
+        reason: str | None = None,
+        error: SunoBrowserError | None = None,
+    ) -> Job:
+        ensure_transition(job.state, new_state)
+        old_state = job.state
+        job.state = new_state
+        job.current_step = current_step or job.current_step
+        job.requires_user_action = new_state == JobState.USER_ACTION_REQUIRED
+        job.user_action_reason = reason if job.requires_user_action else None
+        if error is not None:
+            job.error_code = error.code
+            job.error_message = str(error)
+        if new_state == JobState.STARTING_BROWSER and job.started_at is None:
+            job.started_at = utcnow()
+        if new_state == JobState.COMPLETED:
+            job.completed_at = utcnow()
+        self.repo.save(job)
+        self.repo.append_event(
+            job.id, "state_changed", old_state, new_state,
+            {"reason": reason} if reason else None,
+        )
+        return job
+
+    def mark_submit_attempted(self, job: Job) -> Job:
+        job.submit_attempted_at = utcnow()
+        self.repo.save(job)
+        self.repo.append_event(job.id, "submit_attempted", job.state, job.state)
+        return job
+
+    def confirm_submit(self, job: Job) -> Job:
+        job.submit_confirmed = True
+        self.repo.save(job)
+        self.repo.append_event(job.id, "submit_confirmed", job.state, job.state)
+        return job
+
+    def ensure_can_submit(self, job: Job) -> None:
+        """Create 클릭은 Job당 최대 1회 (스펙 §5, 2차 요구사항 §13)."""
+        if job.submit_confirmed:
+            raise InvalidStateTransitionError(
+                f"{job.id}: 이미 제출이 확인된 작업은 재제출할 수 없음"
+            )
+        if job.submit_attempted_at is not None:
+            raise SubmitStateUnknownError(
+                f"{job.id}: 이전 제출 결과가 불명확하여 자동 재제출을 차단함"
+            )
