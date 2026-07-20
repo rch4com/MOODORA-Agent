@@ -1,4 +1,8 @@
-"""환경 점검 (스펙 §3.1 doctor). 생성 작업 없이 검사하며 민감정보를 출력하지 않는다."""
+"""환경 점검 (스펙 §3.1 doctor).
+
+음악 생성 작업(크레딧 소모) 없이 환경을 검사한다. 검사 과정에서
+디렉터리와 SQLite 스키마가 프로비저닝될 수 있다. 민감정보를 출력하지 않는다.
+"""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -43,6 +47,8 @@ def _check_catalog() -> CheckResult:
         return CheckResult("locator_catalog", True, catalog.version)
     except SunoBrowserError as e:
         return CheckResult("locator_catalog", False, e.code)
+    except Exception as e:  # noqa: BLE001 - doctor는 크래시 대신 실패 결과를 보고한다
+        return CheckResult("locator_catalog", False, str(e))
 
 
 def run_checks(settings: Settings) -> list[CheckResult]:

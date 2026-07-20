@@ -15,3 +15,17 @@ def test_catalog_version_reported(tmp_path):
     settings = Settings(app_data_dir=tmp_path / "app", output_dir=tmp_path / "out")
     catalog_check = [r for r in run_checks(settings) if r.name == "locator_catalog"]
     assert catalog_check[0].detail == "2026.07.1"
+
+
+def test_catalog_check_contains_unexpected_errors(tmp_path, monkeypatch):
+    import application.doctor as doctor_module
+
+    def boom():
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(doctor_module.LocatorCatalog, "default", staticmethod(boom))
+    settings = Settings(app_data_dir=tmp_path / "app", output_dir=tmp_path / "out")
+    results = doctor_module.run_checks(settings)
+    catalog = [r for r in results if r.name == "locator_catalog"][0]
+    assert catalog.ok is False
+    assert "boom" in catalog.detail
