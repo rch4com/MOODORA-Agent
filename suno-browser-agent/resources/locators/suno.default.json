@@ -1,0 +1,34 @@
+{
+  "catalog_version": "2026.07.1",
+  "pages": {
+    "login": {
+      "login_marker": [
+        {"by": "role", "role": "button", "name": "Sign in"}
+      ]
+    },
+    "create": {
+      "prompt_input": [
+        {"by": "role", "role": "textbox", "name": "Song description"},
+        {"by": "placeholder", "value": "Describe your song"}
+      ],
+      "custom_mode_toggle": [
+        {"by": "role", "role": "switch", "name": "Custom"}
+      ],
+      "title_input": [
+        {"by": "placeholder", "value": "Enter song title"}
+      ],
+      "lyrics_input": [
+        {"by": "role", "role": "textbox", "name": "Lyrics"}
+      ],
+      "style_input": [
+        {"by": "role", "role": "textbox", "name": "Style of Music"}
+      ],
+      "instrumental_toggle": [
+        {"by": "role", "role": "switch", "name": "Instrumental"}
+      ],
+      "create_button": [
+        {"by": "role", "role": "button", "name": "Create"}
+      ]
+    }
+  }
+}
