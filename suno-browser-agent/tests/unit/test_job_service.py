@@ -76,3 +76,20 @@ def test_completed_sets_completed_at(service):
     ):
         service.transition(job, state)
     assert service.repo.get(job.id).completed_at is not None
+
+
+def test_error_fields_cleared_after_user_action_resolved(service):
+    job = service.create_job(JobType.GENERATE, {"prompt": "x"})
+    service.transition(job, JobState.STARTING_BROWSER)
+    service.transition(job, JobState.CHECKING_LOGIN)
+    service.transition(
+        job,
+        JobState.USER_ACTION_REQUIRED,
+        reason="captcha",
+        error=CaptchaRequiredError("verify"),
+    )
+    service.transition(job, JobState.CHECKING_LOGIN)
+    loaded = service.repo.get(job.id)
+    assert loaded.error_code is None
+    assert loaded.error_message is None
+    assert loaded.requires_user_action is False

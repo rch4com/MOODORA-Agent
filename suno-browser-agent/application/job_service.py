@@ -44,6 +44,13 @@ class JobService:
     ) -> Job:
         ensure_transition(job.state, new_state)
         old_state = job.state
+        if (
+            old_state == JobState.USER_ACTION_REQUIRED
+            and error is None
+            and new_state != JobState.FAILED
+        ):
+            job.error_code = None
+            job.error_message = None
         job.state = new_state
         job.current_step = current_step or job.current_step
         job.requires_user_action = new_state == JobState.USER_ACTION_REQUIRED
