@@ -75,3 +75,16 @@ def test_list_jobs_filters_by_state(repo):
     queued = repo.list_jobs(state=JobState.QUEUED)
     assert [j.id for j in queued] == [b.id]
     assert len(repo.list_jobs()) == 2
+
+
+def test_read_errors_wrapped_as_persistence_error(tmp_path):
+    from core.exceptions import PersistenceError
+    conn = connect(tmp_path / "agent.sqlite3")
+    repo = JobRepository(conn)
+    conn.close()
+    with pytest.raises(PersistenceError):
+        repo.get("job_x")
+    with pytest.raises(PersistenceError):
+        repo.list_jobs()
+    with pytest.raises(PersistenceError):
+        repo.events("job_x")

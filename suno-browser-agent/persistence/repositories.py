@@ -28,10 +28,13 @@ class JobRepository:
             raise PersistenceError(f"job insert 실패: {e}") from e
 
     def get(self, job_id: str) -> Job | None:
-        row = self._conn.execute(
-            "SELECT * FROM jobs WHERE id = ?", (job_id,)
-        ).fetchone()
-        return self._to_job(row) if row else None
+        try:
+            row = self._conn.execute(
+                "SELECT * FROM jobs WHERE id = ?", (job_id,)
+            ).fetchone()
+            return self._to_job(row) if row else None
+        except sqlite3.Error as e:
+            raise PersistenceError(f"job select 실패: {e}") from e
 
     def save(self, job: Job) -> None:
         job.updated_at = utcnow()
@@ -48,17 +51,20 @@ class JobRepository:
     def list_jobs(
         self, state: JobState | None = None, limit: int = 20
     ) -> list[Job]:
-        if state is None:
-            rows = self._conn.execute(
-                "SELECT * FROM jobs ORDER BY created_at DESC LIMIT ?", (limit,)
-            ).fetchall()
-        else:
-            rows = self._conn.execute(
-                "SELECT * FROM jobs WHERE state = ? "
-                "ORDER BY created_at DESC LIMIT ?",
-                (state.value, limit),
-            ).fetchall()
-        return [self._to_job(r) for r in rows]
+        try:
+            if state is None:
+                rows = self._conn.execute(
+                    "SELECT * FROM jobs ORDER BY created_at DESC LIMIT ?", (limit,)
+                ).fetchall()
+            else:
+                rows = self._conn.execute(
+                    "SELECT * FROM jobs WHERE state = ? "
+                    "ORDER BY created_at DESC LIMIT ?",
+                    (state.value, limit),
+                ).fetchall()
+            return [self._to_job(r) for r in rows]
+        except sqlite3.Error as e:
+            raise PersistenceError(f"job list 실패: {e}") from e
 
     def append_event(
         self,
@@ -93,11 +99,14 @@ class JobRepository:
             raise PersistenceError(f"event insert 실패: {e}") from e
 
     def events(self, job_id: str) -> list[dict]:
-        rows = self._conn.execute(
-            "SELECT * FROM job_events WHERE job_id = ? ORDER BY sequence",
-            (job_id,),
-        ).fetchall()
-        return [dict(r) for r in rows]
+        try:
+            rows = self._conn.execute(
+                "SELECT * FROM job_events WHERE job_id = ? ORDER BY sequence",
+                (job_id,),
+            ).fetchall()
+            return [dict(r) for r in rows]
+        except sqlite3.Error as e:
+            raise PersistenceError(f"event select 실패: {e}") from e
 
     @staticmethod
     def _to_row(job: Job) -> tuple:
