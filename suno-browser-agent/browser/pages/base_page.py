@@ -6,13 +6,14 @@ Locator 실패 로그에는 이름·by·매치 수·마스킹된 URL만 기록�
 
 import logging
 
-from playwright.async_api import Locator, Page
+from playwright.async_api import Error as PlaywrightError, Locator, Page
 
 from browser.locator_catalog import LocatorCatalog, LocatorSpec
 from core.exceptions import (
     ConfigurationError,
     LocatorAmbiguousError,
     LocatorNotFoundError,
+    NavigationError,
 )
 from core.security import mask_url
 
@@ -71,3 +72,15 @@ async def exists(
     except LocatorAmbiguousError:
         return True
     return True
+
+
+async def goto(page: Page, url: str) -> None:
+    """page.goto의 Playwright 원시 예외를 NavigationError로 래핑한다.
+
+    메시지에는 마스킹된 URL만 담는다 — Envelope·로그로 나가는 경로에서
+    쿼리·자격증명이 노출되지 않도록 하는 경계 지점이다(스펙 §7·§11).
+    """
+    try:
+        await page.goto(url)
+    except PlaywrightError as e:
+        raise NavigationError(f"페이지 이동 실패: {mask_url(url)}") from e

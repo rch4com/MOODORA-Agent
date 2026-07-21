@@ -10,6 +10,7 @@ from typing import Protocol
 
 from browser.capability_detector import detect
 from browser.locator_catalog import LocatorCatalog
+from browser.pages.base_page import goto
 from browser.pages.login_page import probe
 from browser.runtime import BrowserRuntime
 from core.config import SUNO_CREATE_URL
@@ -79,7 +80,7 @@ class BrowserSessionService:
         async with self._svc_lock:
             await self._runtime.start()
             page = await self._runtime.page()
-            await page.goto(self._create_url)
+            await goto(page, self._create_url)
             return await self.status()
 
     async def detect_capabilities(self) -> dict:

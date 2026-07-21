@@ -1,0 +1,32 @@
+import pytest
+from playwright.async_api import Error as PlaywrightError
+
+from browser.pages.base_page import goto
+from core.exceptions import NavigationError
+
+
+class _BoomPage:
+    async def goto(self, url):
+        raise PlaywrightError("net::ERR_NAME_NOT_RESOLVED")
+
+
+class _OkPage:
+    def __init__(self):
+        self.visited = None
+
+    async def goto(self, url):
+        self.visited = url
+
+
+async def test_goto_wraps_playwright_error_with_masked_url():
+    with pytest.raises(NavigationError) as exc_info:
+        await goto(_BoomPage(), "https://suno.com/create?code=SECRET")
+    message = str(exc_info.value)
+    assert "SECRET" not in message
+    assert "?***" in message
+
+
+async def test_goto_passes_through_on_success():
+    page = _OkPage()
+    await goto(page, "https://suno.com/create")
+    assert page.visited == "https://suno.com/create"
