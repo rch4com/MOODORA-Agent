@@ -33,7 +33,7 @@ def test_new_job_defaults():
 
 def test_create_and_get_roundtrip(repo):
     job = make_job()
-    repo.create(job)
+    repo.create_with_event(job)
     loaded = repo.get(job.id)
     assert loaded is not None
     assert loaded.id == job.id
@@ -49,7 +49,7 @@ def test_get_missing_returns_none(repo):
 
 def test_save_updates_state(repo):
     job = make_job()
-    repo.create(job)
+    repo.create_with_event(job)
     job.state = JobState.QUEUED
     repo.save(job)
     assert repo.get(job.id).state == JobState.QUEUED
@@ -57,19 +57,19 @@ def test_save_updates_state(repo):
 
 def test_events_sequence_is_append_only(repo):
     job = make_job()
-    repo.create(job)
+    repo.create_with_event(job)
     repo.append_event(job.id, "created", None, JobState.DRAFT)
     repo.append_event(job.id, "state_changed", JobState.DRAFT, JobState.QUEUED)
     events = repo.events(job.id)
-    assert [e["sequence"] for e in events] == [1, 2]
-    assert events[1]["old_state"] == "draft"
-    assert events[1]["new_state"] == "queued"
+    assert [e["sequence"] for e in events] == [1, 2, 3]
+    assert events[2]["old_state"] == "draft"
+    assert events[2]["new_state"] == "queued"
 
 
 def test_list_jobs_filters_by_state(repo):
     a, b = make_job(), make_job()
-    repo.create(a)
-    repo.create(b)
+    repo.create_with_event(a)
+    repo.create_with_event(b)
     b.state = JobState.QUEUED
     repo.save(b)
     queued = repo.list_jobs(state=JobState.QUEUED)

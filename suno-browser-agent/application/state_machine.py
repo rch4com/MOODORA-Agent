@@ -44,9 +44,7 @@ def can_transition(old: S, new: S) -> bool:
         return False
     if new is S.CANCELLED:
         return True
-    if new is S.PAUSED:
-        return old not in (S.DRAFT, S.PAUSED)
-    if new is S.FAILED:
+    if new in (S.PAUSED, S.FAILED):
         return old not in (S.DRAFT, S.PAUSED)
     return new in _ALLOWED.get(old, frozenset())
 

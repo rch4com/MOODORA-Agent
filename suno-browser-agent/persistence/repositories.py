@@ -15,18 +15,6 @@ class JobRepository:
     def __init__(self, conn: sqlite3.Connection):
         self._conn = conn
 
-    def create(self, job: Job) -> None:
-        cols = ", ".join(_JOB_COLUMNS)
-        marks = ", ".join("?" for _ in _JOB_COLUMNS)
-        try:
-            with self._conn:
-                self._conn.execute(
-                    f"INSERT INTO jobs ({cols}) VALUES ({marks})",
-                    self._to_row(job),
-                )
-        except sqlite3.Error as e:
-            raise PersistenceError(f"job insert 실패: {e}") from e
-
     def create_with_event(self, job: Job) -> None:
         cols = ", ".join(_JOB_COLUMNS)
         marks = ", ".join("?" for _ in _JOB_COLUMNS)
