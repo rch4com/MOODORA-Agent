@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html><body>
+  <main>
+    <textarea aria-label="Song description"></textarea>
+    <button role="switch" aria-checked="false" aria-label="Custom"
+      onclick="this.setAttribute('aria-checked', this.getAttribute('aria-checked') === 'true' ? 'false' : 'true')">Custom</button>
+    <input placeholder="Enter song title" maxlength="80">
+    <textarea aria-label="Lyrics"></textarea>
+    <textarea aria-label="Style of Music"></textarea>
+    <button role="switch" aria-checked="false" aria-label="Instrumental"
+      onclick="this.setAttribute('aria-checked', this.getAttribute('aria-checked') === 'true' ? 'false' : 'true')">Instrumental</button>
+    <select aria-label="Model"><option>v4.5</option><option>v5</option></select>
+    <button onclick="this.dataset.clicks = String(Number(this.dataset.clicks || 0) + 1)">Create</button>
+  </main>
+</body></html>
