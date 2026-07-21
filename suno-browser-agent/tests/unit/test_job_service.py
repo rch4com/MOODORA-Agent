@@ -122,3 +122,39 @@ def test_every_state_change_has_matching_event(service):
     assert [e["new_state"] for e in changes] == [
         "queued", "starting_browser", "checking_login",
     ]
+
+
+from application.state_machine import RESUMABLE_STATES
+
+_PIPELINE_PATH = [
+    JobState.STARTING_BROWSER, JobState.CHECKING_LOGIN, JobState.NAVIGATING,
+    JobState.FILLING_FORM, JobState.AWAITING_APPROVAL, JobState.SUBMITTING,
+    JobState.WAITING_FOR_GENERATION, JobState.RESULT_DETECTED,
+    JobState.DOWNLOADING,
+]
+
+
+def _walk_to(service, job, target):
+    for state in _PIPELINE_PATH:
+        service.transition(job, state)
+        if state == target:
+            return
+
+
+@pytest.mark.parametrize(
+    "origin", sorted(RESUMABLE_STATES, key=lambda s: s.value)
+)
+def test_resume_returns_only_to_interruption_point(service, origin):
+    job = service.create_job(JobType.GENERATE, {"prompt": "x"})
+    _walk_to(service, job, origin)
+    service.transition(job, JobState.USER_ACTION_REQUIRED, reason="captcha")
+    assert service.repo.get(job.id).resume_state == origin.value
+    wrong = next(
+        s for s in sorted(RESUMABLE_STATES, key=lambda s: s.value) if s != origin
+    )
+    with pytest.raises(InvalidStateTransitionError):
+        service.transition(job, wrong)
+    service.transition(job, origin)
+    loaded = service.repo.get(job.id)
+    assert loaded.state == origin
+    assert loaded.resume_state is None

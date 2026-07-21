@@ -2,7 +2,7 @@
 
 import dataclasses
 
-from application.state_machine import ensure_transition
+from application.state_machine import ensure_transition, RESUMABLE_STATES
 from core.exceptions import (
     InvalidStateTransitionError,
     PersistenceError,
@@ -45,6 +45,16 @@ class JobService:
         error: SunoBrowserError | None = None,
     ) -> Job:
         ensure_transition(job.state, new_state)
+        if (
+            job.state == JobState.USER_ACTION_REQUIRED
+            and new_state in RESUMABLE_STATES
+            and job.resume_state is not None
+            and new_state.value != job.resume_state
+        ):
+            raise InvalidStateTransitionError(
+                f"{job.id}: 재개 목적지는 {job.resume_state}이어야 함"
+                f" (요청: {new_state.value})"
+            )
         snapshot = dataclasses.replace(job)
         old_state = job.state
         if (
@@ -58,6 +68,13 @@ class JobService:
         job.current_step = current_step or job.current_step
         job.requires_user_action = new_state == JobState.USER_ACTION_REQUIRED
         job.user_action_reason = reason if job.requires_user_action else None
+        if new_state == JobState.USER_ACTION_REQUIRED:
+            job.resume_state = old_state.value
+        elif (
+            old_state == JobState.USER_ACTION_REQUIRED
+            and new_state in RESUMABLE_STATES
+        ):
+            job.resume_state = None
         if error is not None:
             job.error_code = error.code
             job.error_message = str(error)

@@ -36,6 +36,7 @@ class Job:
     retry_count: int = 0
     app_version: str = ""
     locator_catalog_version: str = ""
+    resume_state: str | None = None
 
     @classmethod
     def new(

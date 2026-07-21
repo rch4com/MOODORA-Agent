@@ -26,7 +26,8 @@ CREATE TABLE IF NOT EXISTS jobs (
   error_message TEXT,
   retry_count INTEGER NOT NULL DEFAULT 0,
   app_version TEXT NOT NULL DEFAULT '',
-  locator_catalog_version TEXT NOT NULL DEFAULT ''
+  locator_catalog_version TEXT NOT NULL DEFAULT '',
+  resume_state TEXT
 );
 
 CREATE TABLE IF NOT EXISTS job_events (
@@ -42,10 +43,19 @@ CREATE TABLE IF NOT EXISTS job_events (
 """
 
 
+def _ensure_columns(conn: sqlite3.Connection) -> None:
+    """레거시 DB에 이후 계획에서 추가된 컬럼을 보강한다 (append-only 마이그레이션)."""
+    existing = {row["name"] for row in conn.execute("PRAGMA table_info(jobs)")}
+    if "resume_state" not in existing:
+        conn.execute("ALTER TABLE jobs ADD COLUMN resume_state TEXT")
+        conn.commit()
+
+
 def connect(db_path: Path) -> sqlite3.Connection:
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript(SCHEMA)
+    _ensure_columns(conn)
     return conn

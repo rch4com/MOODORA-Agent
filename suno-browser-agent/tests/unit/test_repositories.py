@@ -101,3 +101,19 @@ def test_save_with_event_is_atomic_on_failure(tmp_path):
     from core.types import JobState
     with pytest.raises(PersistenceError):
         repo.save_with_event(job, "state_changed", JobState.DRAFT, JobState.QUEUED)
+
+
+import sqlite3 as _sqlite3
+
+
+def test_connect_adds_resume_state_to_legacy_db(tmp_path):
+    db_path = tmp_path / "db" / "agent.sqlite3"
+    db_path.parent.mkdir(parents=True)
+    legacy = _sqlite3.connect(db_path)
+    legacy.execute("CREATE TABLE jobs (id TEXT PRIMARY KEY)")
+    legacy.commit()
+    legacy.close()
+    conn = connect(db_path)
+    cols = {row["name"] for row in conn.execute("PRAGMA table_info(jobs)")}
+    assert "resume_state" in cols
+    conn.close()
