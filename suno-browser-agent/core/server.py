@@ -2,7 +2,9 @@
 
 from mcp.server.fastmcp import FastMCP
 
-from application.session_service import NullSessionService, SessionService
+from application.session_service import BrowserSessionService, SessionService
+from browser.locator_catalog import LocatorCatalog
+from browser.runtime import BrowserRuntime
 from core.config import Settings
 from tools import session_tools
 
@@ -10,6 +12,9 @@ from tools import session_tools
 def build_server(
     settings: Settings, sessions: SessionService | None = None
 ) -> FastMCP:
+    if sessions is None:
+        runtime = BrowserRuntime(settings)
+        sessions = BrowserSessionService(runtime, LocatorCatalog.default())
     mcp = FastMCP("suno-browser-agent")
-    session_tools.register(mcp, sessions or NullSessionService())
+    session_tools.register(mcp, sessions)
     return mcp

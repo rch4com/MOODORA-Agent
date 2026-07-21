@@ -12,6 +12,7 @@ async def test_session_status_tool_registered(tmp_path):
     server = build_server(_settings(tmp_path))
     names = [t.name for t in await server.list_tools()]
     assert "suno_get_session_status" in names
+    assert "suno_open_browser" in names
 
 
 async def test_get_session_status_envelope():

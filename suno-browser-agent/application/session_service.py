@@ -1,7 +1,15 @@
-"""브라우저 세션 상태 조회. Plan 2에서 Playwright 기반 구현으로 교체된다."""
+"""브라우저 세션 상태 조회 (스펙 §3.1, §5).
+
+BrowserSessionService가 실제 구현이고, NullSessionService는 브라우저 없이
+서버를 조립해야 하는 테스트·진단 경로용이다.
+"""
 
 from dataclasses import dataclass
 from typing import Protocol
+
+from browser.locator_catalog import LocatorCatalog
+from browser.pages.login_page import probe
+from core.config import SUNO_CREATE_URL
 
 
 @dataclass(frozen=True)
@@ -15,9 +23,11 @@ class SessionStatus:
 class SessionService(Protocol):
     async def status(self) -> SessionStatus: ...
 
+    async def open_browser(self) -> SessionStatus: ...
+
 
 class NullSessionService:
-    """브라우저 계층이 없는 동안 사용하는 기본 구현."""
+    """브라우저 계층 없이 동작하는 기본 구현 (테스트·진단용)."""
 
     async def status(self) -> SessionStatus:
         return SessionStatus(
@@ -26,3 +36,38 @@ class NullSessionService:
             requires_user_action=False,
             profile_locked=False,
         )
+
+    async def open_browser(self) -> SessionStatus:
+        return await self.status()
+
+
+class BrowserSessionService:
+    """BrowserRuntime + SessionProbe 기반 실제 세션 서비스."""
+
+    def __init__(self, runtime, catalog: LocatorCatalog, create_url: str = SUNO_CREATE_URL):
+        self._runtime = runtime
+        self._catalog = catalog
+        self._create_url = create_url
+
+    async def status(self) -> SessionStatus:
+        if not self._runtime.running:
+            return SessionStatus(
+                browser_running=False,
+                logged_in="unknown",
+                requires_user_action=False,
+                profile_locked=self._runtime.profile_locked_by_other(),
+            )
+        page = await self._runtime.page()
+        result = await probe(page, self._catalog)
+        return SessionStatus(
+            browser_running=True,
+            logged_in=result.logged_in,
+            requires_user_action=result.user_action_reason is not None,
+            profile_locked=False,
+        )
+
+    async def open_browser(self) -> SessionStatus:
+        await self._runtime.start()
+        page = await self._runtime.page()
+        await page.goto(self._create_url)
+        return await self.status()

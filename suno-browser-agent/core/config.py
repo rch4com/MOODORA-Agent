@@ -53,3 +53,6 @@ class Settings:
     @property
     def log_dir(self) -> Path:
         return self.app_data_dir / "logs"
+
+
+SUNO_CREATE_URL = "https://suno.com/create"
