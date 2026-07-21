@@ -168,3 +168,48 @@ def test_resume_state_cleared_on_pause_exit(service):
     assert service.repo.get(job.id).resume_state == "checking_login"
     service.transition(job, JobState.PAUSED)
     assert service.repo.get(job.id).resume_state is None
+
+
+def test_submit_mark_restores_on_persistence_failure(tmp_path):
+    from persistence.database import connect
+    from persistence.repositories import JobRepository
+
+    conn = connect(tmp_path / "submit.sqlite3")
+    svc = JobService(
+        JobRepository(conn), app_version="0.1.0", catalog_version="2026.07.1"
+    )
+    job = svc.create_job(JobType.GENERATE, {"prompt": "x"})
+    conn.close()
+    from core.exceptions import PersistenceError
+
+    with pytest.raises(PersistenceError):
+        svc.mark_submit_attempted(job)
+    assert job.submit_attempted_at is None
+
+
+def test_error_fields_preserved_on_failed_exit(service):
+    job = service.create_job(JobType.GENERATE, {"prompt": "x"})
+    service.transition(job, JobState.STARTING_BROWSER)
+    service.transition(job, JobState.CHECKING_LOGIN)
+    service.transition(
+        job, JobState.USER_ACTION_REQUIRED,
+        reason="captcha", error=CaptchaRequiredError("verify"),
+    )
+    service.transition(job, JobState.FAILED)
+    loaded = service.repo.get(job.id)
+    assert loaded.error_code == "CAPTCHA_REQUIRED"
+
+
+def test_error_fields_replaced_by_new_error_on_exit(service):
+    from core.exceptions import NavigationError
+
+    job = service.create_job(JobType.GENERATE, {"prompt": "x"})
+    service.transition(job, JobState.STARTING_BROWSER)
+    service.transition(job, JobState.CHECKING_LOGIN)
+    service.transition(
+        job, JobState.USER_ACTION_REQUIRED,
+        reason="captcha", error=CaptchaRequiredError("verify"),
+    )
+    service.transition(job, JobState.CHECKING_LOGIN, error=NavigationError("nav"))
+    loaded = service.repo.get(job.id)
+    assert loaded.error_code == "NAVIGATION"

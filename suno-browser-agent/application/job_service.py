@@ -79,26 +79,36 @@ class JobService:
             job.started_at = utcnow()
         if new_state == JobState.COMPLETED:
             job.completed_at = utcnow()
+        self._persist_restoring(job, snapshot, "state_changed", old_state, new_state, {"reason": reason} if reason else None)
+        return job
+
+    def mark_submit_attempted(self, job: Job) -> Job:
+        snapshot = dataclasses.replace(job)
+        job.submit_attempted_at = utcnow()
+        self._persist_restoring(job, snapshot, "submit_attempted", job.state, job.state)
+        return job
+
+    def confirm_submit(self, job: Job) -> Job:
+        snapshot = dataclasses.replace(job)
+        job.submit_confirmed = True
+        self._persist_restoring(job, snapshot, "submit_confirmed", job.state, job.state)
+        return job
+
+    def _persist_restoring(
+        self,
+        job: Job,
+        snapshot: Job,
+        event_type: str,
+        old_state: JobState | None,
+        new_state: JobState | None,
+        payload: dict | None = None,
+    ) -> None:
         try:
-            self.repo.save_with_event(
-                job, "state_changed", old_state, new_state,
-                {"reason": reason} if reason else None,
-            )
+            self.repo.save_with_event(job, event_type, old_state, new_state, payload)
         except PersistenceError:
             for f in dataclasses.fields(job):
                 setattr(job, f.name, getattr(snapshot, f.name))
             raise
-        return job
-
-    def mark_submit_attempted(self, job: Job) -> Job:
-        job.submit_attempted_at = utcnow()
-        self.repo.save_with_event(job, "submit_attempted", job.state, job.state)
-        return job
-
-    def confirm_submit(self, job: Job) -> Job:
-        job.submit_confirmed = True
-        self.repo.save_with_event(job, "submit_confirmed", job.state, job.state)
-        return job
 
     def ensure_can_submit(self, job: Job) -> None:
         """Create 클릭은 Job당 최대 1회 (스펙 §5, 2차 요구사항 §13)."""
