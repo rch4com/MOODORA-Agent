@@ -55,16 +55,23 @@ class BrowserRuntime:
         return await context.new_page()
 
     async def stop(self) -> None:
-        if self._context is not None:
-            await self._context.close()
-            self._context = None
-        if self._pw is not None:
-            await self._pw.stop()
-            self._pw = None
-        self._lock.release()
+        context, self._context = self._context, None
+        pw, self._pw = self._pw, None
+        try:
+            if context is not None:
+                await context.close()
+        finally:
+            try:
+                if pw is not None:
+                    await pw.stop()
+            finally:
+                self._lock.release()
 
     async def _cleanup_partial(self) -> None:
+        pw, self._pw = self._pw, None
         self._context = None
-        if self._pw is not None:
-            await self._pw.stop()
-            self._pw = None
+        if pw is not None:
+            try:
+                await pw.stop()
+            except Exception:  # noqa: BLE001 - launch 실패 원인 예외 보존을 우선한다
+                pass

@@ -31,3 +31,31 @@ async def test_launch_failure_wraps_and_releases_lock(tmp_path, monkeypatch):
     other = ProfileLock(settings.profile_dir)
     other.acquire()
     other.release()
+
+
+async def test_stop_releases_lock_even_if_close_fails(tmp_path):
+    settings = _settings(tmp_path)
+    runtime = BrowserRuntime(settings)
+
+    class FailingContext:
+        pages = []
+
+        async def close(self):
+            raise RuntimeError("browser already dead")
+
+    class FakePw:
+        stopped = False
+
+        async def stop(self):
+            FakePw.stopped = True
+
+    runtime._lock.acquire()
+    runtime._context = FailingContext()
+    runtime._pw = FakePw()
+    with pytest.raises(RuntimeError):
+        await runtime.stop()
+    assert runtime.running is False
+    assert FakePw.stopped is True
+    other = ProfileLock(settings.profile_dir)
+    other.acquire()
+    other.release()
