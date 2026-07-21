@@ -5,6 +5,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from core.exceptions import SunoBrowserError
+from core.security import mask_text
 
 
 class ErrorInfo(BaseModel):
@@ -40,7 +41,7 @@ def fail(
         success=False,
         tool=tool,
         data=data or {},
-        error=ErrorInfo(code=exc.code, message=str(exc)),
+        error=ErrorInfo(code=exc.code, message=mask_text(str(exc))),
         requires_user_action=exc.user_actionable or user_action is not None,
         user_action=user_action,
     ).model_dump()

@@ -1,0 +1,29 @@
+from core.exceptions import NavigationError
+from core.result import fail
+from core.security import mask_text, mask_url
+
+
+def test_mask_text_hides_emails():
+    assert mask_text("user tookie@example.com failed") == "user ***@*** failed"
+
+
+def test_mask_text_hides_tokenish_pairs():
+    assert mask_text("token=abc123 sent") == "token=*** sent"
+    assert mask_text("Cookie: session12; x") == "Cookie: ***; x"
+    assert mask_text("password: hunter2") == "password: ***"
+
+
+def test_mask_url_strips_query_values():
+    assert (
+        mask_url("https://suno.com/create?code=SECRET&s=1")
+        == "https://suno.com/create?***"
+    )
+    assert mask_url("https://suno.com/create") == "https://suno.com/create"
+
+
+def test_fail_masks_error_message():
+    body = fail(
+        "suno_open_browser",
+        NavigationError("goto failed for a@b.com token=xyz"),
+    )
+    assert body["error"]["message"] == "goto failed for ***@*** token=***"
