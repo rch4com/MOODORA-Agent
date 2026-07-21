@@ -10,11 +10,13 @@ _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 _TOKENISH = re.compile(
     r"(?i)\b(token|bearer|cookie|session\w*|key|secret|password)\b(\s*[=:]\s*)[^\s;]+"
 )
+_BEARER = re.compile(r"(?i)\b(bearer)(\s+)[^\s;]+")
 
 
 def mask_text(text: str) -> str:
     text = _EMAIL.sub("***@***", text)
-    return _TOKENISH.sub(lambda m: f"{m.group(1)}{m.group(2)}***", text)
+    text = _TOKENISH.sub(lambda m: f"{m.group(1)}{m.group(2)}***", text)
+    return _BEARER.sub(lambda m: f"{m.group(1)}{m.group(2)}***", text)
 
 
 def mask_url(url: str) -> str:

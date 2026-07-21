@@ -27,3 +27,10 @@ def test_fail_masks_error_message():
         NavigationError("goto failed for a@b.com token=xyz"),
     )
     assert body["error"]["message"] == "goto failed for ***@*** token=***"
+
+
+def test_mask_text_hides_bearer_tokens_with_space():
+    assert (
+        mask_text("Authorization: Bearer eyJhbGciOi.payload.sig sent")
+        == "Authorization: Bearer *** sent"
+    )
