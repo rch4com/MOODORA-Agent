@@ -7,7 +7,7 @@ Plan 5에서 DTO로 승격한다.
 
 from typing import Protocol, runtime_checkable
 
-from application.session_service import SessionStatus
+from core.types import SessionStatus
 
 
 @runtime_checkable

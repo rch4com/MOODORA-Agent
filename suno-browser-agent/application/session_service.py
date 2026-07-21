@@ -5,7 +5,6 @@ BrowserSessionService가 실제 구현이고, NullSessionService는 브라우저
 """
 
 import asyncio
-from dataclasses import dataclass
 from typing import Protocol
 
 from browser.capability_detector import detect
@@ -14,16 +13,8 @@ from browser.pages.base_page import goto
 from browser.pages.login_page import probe
 from browser.runtime import BrowserRuntime
 from core.config import SUNO_CREATE_URL
-from core.types import JobState
+from core.types import JobState, SessionStatus
 from persistence.repositories import JobRepository
-
-
-@dataclass(frozen=True)
-class SessionStatus:
-    browser_running: bool
-    logged_in: str  # "yes" | "no" | "unknown"
-    requires_user_action: bool
-    profile_locked: bool
 
 
 class SessionService(Protocol):

@@ -1,5 +1,6 @@
 """Job 도메인 Enum (스펙 §5, 2차 요구사항 §12.1)."""
 
+from dataclasses import dataclass
 from enum import StrEnum
 
 
@@ -25,3 +26,11 @@ class JobState(StrEnum):
 class JobType(StrEnum):
     GENERATE = "generate"
     CUSTOM_GENERATE = "custom_generate"
+
+
+@dataclass(frozen=True)
+class SessionStatus:
+    browser_running: bool
+    logged_in: str  # "yes" | "no" | "unknown"
+    requires_user_action: bool
+    profile_locked: bool
