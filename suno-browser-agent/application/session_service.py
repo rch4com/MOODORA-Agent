@@ -14,6 +14,8 @@ from browser.pages.base_page import goto
 from browser.pages.login_page import probe
 from browser.runtime import BrowserRuntime
 from core.config import SUNO_CREATE_URL
+from core.types import JobState
+from persistence.repositories import JobRepository
 
 
 @dataclass(frozen=True)
@@ -53,10 +55,23 @@ class NullSessionService:
 class BrowserSessionService:
     """BrowserRuntime + SessionProbe 기반 실제 세션 서비스."""
 
-    def __init__(self, runtime: BrowserRuntime, catalog: LocatorCatalog, create_url: str = SUNO_CREATE_URL):
+    BUSY_STATES = (
+        JobState.FILLING_FORM, JobState.AWAITING_APPROVAL, JobState.SUBMITTING,
+        JobState.WAITING_FOR_GENERATION, JobState.RESULT_DETECTED,
+        JobState.DOWNLOADING,
+    )
+
+    def __init__(
+        self,
+        runtime: BrowserRuntime,
+        catalog: LocatorCatalog,
+        create_url: str = SUNO_CREATE_URL,
+        repo: JobRepository | None = None,
+    ):
         self._runtime = runtime
         self._catalog = catalog
         self._create_url = create_url
+        self._repo = repo
         self._svc_lock = asyncio.Lock()
 
     async def status(self) -> SessionStatus:
@@ -90,8 +105,17 @@ class BrowserSessionService:
             profile_locked=False,
         )
 
+    def _browser_busy(self) -> bool:
+        if self._repo is None:
+            return False
+        return any(
+            self._repo.list_jobs(state=state, limit=1)
+            for state in self.BUSY_STATES
+        )
+
     async def _open_unlocked(self) -> SessionStatus:
         await self._runtime.start()
         page = await self._runtime.page()
-        await goto(page, self._create_url)
+        if not self._browser_busy():
+            await goto(page, self._create_url)
         return await self._status_unlocked()

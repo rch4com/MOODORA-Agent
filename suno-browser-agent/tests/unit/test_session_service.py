@@ -125,3 +125,51 @@ async def test_service_calls_are_serialized(monkeypatch):
     # 뒤따르는 open_browser의 락 내 page()와 실제로 겹친다 (RED 성립 조건).
     await asyncio.gather(service.detect_capabilities(), service.open_browser())
     assert runtime.max_active == 1
+
+
+def _busy_repo(tmp_path):
+    from application.job_service import JobService
+    from core.types import JobState, JobType
+    from persistence.database import connect
+    from persistence.repositories import JobRepository
+
+    repo = JobRepository(connect(tmp_path / "busy.sqlite3"))
+    svc = JobService(repo, app_version="0.1.0", catalog_version="2026.07.1")
+    job = svc.create_job(JobType.GENERATE, {"prompt": "x"})
+    for state in (
+        JobState.STARTING_BROWSER, JobState.CHECKING_LOGIN,
+        JobState.NAVIGATING, JobState.FILLING_FORM,
+    ):
+        svc.transition(job, state)
+    return repo
+
+
+async def _open_with(monkeypatch, runtime, repo):
+    import application.session_service as ss
+    from browser.pages.login_page import SessionProbe
+
+    calls = {"goto": 0}
+
+    async def fake_probe(page, catalog):
+        return SessionProbe("yes", None)
+
+    async def fake_goto(page, url):
+        calls["goto"] += 1
+
+    monkeypatch.setattr(ss, "probe", fake_probe)
+    monkeypatch.setattr(ss, "goto", fake_goto)
+    service = ss.BrowserSessionService(
+        runtime, LocatorCatalog.default(), repo=repo
+    )
+    await service.open_browser()
+    return calls
+
+
+async def test_open_browser_skips_goto_when_job_busy(monkeypatch, tmp_path):
+    calls = await _open_with(monkeypatch, SlowRuntime(), _busy_repo(tmp_path))
+    assert calls["goto"] == 0
+
+
+async def test_open_browser_navigates_when_idle(monkeypatch, tmp_path):
+    calls = await _open_with(monkeypatch, SlowRuntime(), None)
+    assert calls["goto"] == 1

@@ -6,6 +6,8 @@ from application.session_service import BrowserSessionService, SessionService
 from browser.locator_catalog import LocatorCatalog
 from browser.runtime import BrowserRuntime
 from core.config import Settings
+from persistence.database import connect
+from persistence.repositories import JobRepository
 from tools import info_tools, session_tools
 
 
@@ -14,7 +16,10 @@ def build_server(
 ) -> FastMCP:
     if sessions is None:
         runtime = BrowserRuntime(settings)
-        sessions = BrowserSessionService(runtime, LocatorCatalog.default())
+        repo = JobRepository(connect(settings.db_path))
+        sessions = BrowserSessionService(
+            runtime, LocatorCatalog.default(), repo=repo
+        )
     mcp = FastMCP("suno-browser-agent")
     session_tools.register(mcp, sessions)
     info_tools.register(mcp, sessions)
