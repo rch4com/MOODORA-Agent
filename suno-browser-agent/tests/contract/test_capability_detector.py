@@ -26,3 +26,10 @@ async def test_detect_degrades_when_elements_missing(browser_page):
     assert caps["models"] == []
     assert caps["modes"] == ["simple"]
     assert caps["options"] == {"instrumental": False}
+
+
+async def test_detect_reports_no_modes_when_logged_out(browser_page):
+    catalog = LocatorCatalog.default()
+    await browser_page.goto(fixture_uri("logged_out.html"))
+    caps = await detect(browser_page, catalog)
+    assert caps["modes"] == []

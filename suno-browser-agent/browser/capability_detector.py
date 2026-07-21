@@ -11,7 +11,9 @@ from core.exceptions import LocatorNotFoundError
 
 
 async def detect(page: Page, catalog: LocatorCatalog) -> dict:
-    modes = ["simple"]
+    modes = []
+    if await exists(page, catalog, "create", "prompt_input"):
+        modes.append("simple")
     if await exists(page, catalog, "create", "custom_mode_toggle"):
         modes.append("custom")
     options = {
