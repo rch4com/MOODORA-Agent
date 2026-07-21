@@ -62,8 +62,12 @@ async def find(
 async def exists(
     page: Page, catalog: LocatorCatalog, page_name: str, element: str
 ) -> bool:
+    """존재 판별. 다중 매치는 '존재함'이다 — Ambiguous 규칙(스펙 §7)은
+    클릭 대상 선택(find)의 안전장치이며 존재 판별에는 적용하지 않는다."""
     try:
         await find(page, catalog, page_name, element)
     except LocatorNotFoundError:
         return False
+    except LocatorAmbiguousError:
+        return True
     return True

@@ -37,3 +37,8 @@ async def test_unknown_page(browser_page, catalog):
 async def test_captcha_iframe_only_page(browser_page, catalog):
     await browser_page.goto(fixture_uri("captcha_iframe_only.html"))
     assert await probe(browser_page, catalog) == SessionProbe("unknown", "captcha")
+
+
+async def test_logged_out_with_duplicate_signin_buttons(browser_page, catalog):
+    await browser_page.goto(fixture_uri("logged_out_two_signin.html"))
+    assert await probe(browser_page, catalog) == SessionProbe("no", "login")
