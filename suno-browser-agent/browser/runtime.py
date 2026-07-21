@@ -1,0 +1,70 @@
+"""Playwright Persistent Context 런타임 (스펙 §4.1).
+
+브라우저 소유는 이 클래스 단일 지점이다. 제품 런타임은 항상 표시형(Headed)이며
+(Settings 가드), Page Object·Workflow는 이 런타임을 통해서만 페이지를 얻는다.
+"""
+
+from playwright.async_api import BrowserContext, Page, Playwright, async_playwright
+
+from browser.profile_manager import ProfileLock
+from core.config import Settings
+from core.exceptions import BrowserLaunchError
+
+
+class BrowserRuntime:
+    def __init__(self, settings: Settings):
+        self._settings = settings
+        self._lock = ProfileLock(settings.profile_dir)
+        self._pw: Playwright | None = None
+        self._context: BrowserContext | None = None
+
+    @property
+    def running(self) -> bool:
+        return self._context is not None
+
+    def profile_locked_by_other(self) -> bool:
+        return self._lock.locked_by_other()
+
+    async def start(self) -> BrowserContext:
+        if self._context is not None:
+            return self._context
+        self._lock.acquire()
+        try:
+            self._settings.profile_dir.mkdir(parents=True, exist_ok=True)
+            self._pw = await async_playwright().start()
+            channel = (
+                None
+                if self._settings.browser_channel == "chromium"
+                else self._settings.browser_channel
+            )
+            self._context = await self._pw.chromium.launch_persistent_context(
+                str(self._settings.profile_dir),
+                headless=self._settings.browser_headless,
+                channel=channel,
+            )
+        except Exception as e:
+            await self._cleanup_partial()
+            self._lock.release()
+            raise BrowserLaunchError(str(e)) from e
+        return self._context
+
+    async def page(self) -> Page:
+        context = await self.start()
+        if context.pages:
+            return context.pages[0]
+        return await context.new_page()
+
+    async def stop(self) -> None:
+        if self._context is not None:
+            await self._context.close()
+            self._context = None
+        if self._pw is not None:
+            await self._pw.stop()
+            self._pw = None
+        self._lock.release()
+
+    async def _cleanup_partial(self) -> None:
+        self._context = None
+        if self._pw is not None:
+            await self._pw.stop()
+            self._pw = None
