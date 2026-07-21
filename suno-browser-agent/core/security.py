@@ -8,7 +8,8 @@ from urllib.parse import urlsplit, urlunsplit
 
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 _TOKENISH = re.compile(
-    r"(?i)\b(token|bearer|cookie|session\w*|key|secret|password)\b(\s*[=:]\s*)[^\s;]+"
+    r"(?i)\b(api[_-]?key|token|bearer|cookie|session\w*|key|secret|password)\b"
+    r"(\s*[=:]\s*)[^\s;]+"
 )
 _BEARER = re.compile(r"(?i)\b(bearer)(\s+)[^\s;]+")
 
@@ -21,5 +22,6 @@ def mask_text(text: str) -> str:
 
 def mask_url(url: str) -> str:
     parts = urlsplit(url)
+    netloc = parts.netloc.rsplit("@", 1)[-1]
     query = "***" if parts.query else ""
-    return urlunsplit((parts.scheme, parts.netloc, parts.path, query, ""))
+    return urlunsplit((parts.scheme, netloc, parts.path, query, ""))

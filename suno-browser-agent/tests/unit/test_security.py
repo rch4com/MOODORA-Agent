@@ -34,3 +34,17 @@ def test_mask_text_hides_bearer_tokens_with_space():
         mask_text("Authorization: Bearer eyJhbGciOi.payload.sig sent")
         == "Authorization: Bearer *** sent"
     )
+
+
+def test_mask_text_hides_api_key_variants():
+    assert mask_text("api_key=SECRET1 x") == "api_key=*** x"
+    assert mask_text("Api-Key: SECRET2") == "Api-Key: ***"
+    assert mask_text("apikey=SECRET3") == "apikey=***"
+
+
+def test_mask_url_strips_userinfo():
+    assert (
+        mask_url("https://user:hunter2@suno.com/create?a=1")
+        == "https://suno.com/create?***"
+    )
+    assert mask_url("https://user@suno.com/create") == "https://suno.com/create"
