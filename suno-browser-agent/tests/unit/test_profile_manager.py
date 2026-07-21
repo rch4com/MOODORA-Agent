@@ -59,3 +59,23 @@ def test_corrupt_lock_file_is_reclaimed(tmp_path):
     lock = ProfileLock(profile)
     lock.acquire()
     lock.release()
+
+
+def test_lost_creation_race_maps_to_locked_error(tmp_path, monkeypatch):
+    lock = ProfileLock(tmp_path / "profile")
+
+    def losing_open(*args, **kwargs):
+        raise FileExistsError
+
+    monkeypatch.setattr("browser.profile_manager.os.open", losing_open)
+    with pytest.raises(BrowserProfileLockedError):
+        lock.acquire()
+
+
+def test_release_does_not_remove_foreign_lock(tmp_path):
+    profile = tmp_path / "profile"
+    lock = ProfileLock(profile)
+    lock.acquire()
+    (profile / ".lock").write_text("999999999", encoding="ascii")
+    lock.release()
+    assert (profile / ".lock").exists()

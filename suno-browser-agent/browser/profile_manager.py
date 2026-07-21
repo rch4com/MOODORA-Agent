@@ -50,18 +50,30 @@ class ProfileLock:
             raise BrowserProfileLockedError(
                 f"브라우저 프로필이 PID {owner} 프로세스에 의해 사용 중"
             )
-        self._lock_path.unlink(missing_ok=True)
-        fd = os.open(self._lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        if self._lock_path.exists():
+            # 검증된 사망 소유자 또는 손상 파일만 회수한다.
+            # 파일이 없으면 unlink 없이 O_EXCL로 직행 — 경쟁자의 새 잠금을 지우지 않는다.
+            self._lock_path.unlink(missing_ok=True)
+        try:
+            fd = os.open(self._lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError as e:
+            raise BrowserProfileLockedError(
+                "잠금 생성 경쟁에서 다른 프로세스가 선점함"
+            ) from e
         try:
             os.write(fd, str(os.getpid()).encode("ascii"))
         finally:
             os.close(fd)
+        if self._owner_pid() != os.getpid():
+            raise BrowserProfileLockedError("잠금 소유 검증 실패 — 경쟁자가 교체함")
         self._acquired = True
 
     def release(self) -> None:
-        if self._acquired:
+        if not self._acquired:
+            return
+        if self._owner_pid() == os.getpid():
             self._lock_path.unlink(missing_ok=True)
-            self._acquired = False
+        self._acquired = False
 
     def locked_by_other(self) -> bool:
         """이 인스턴스가 잠금을 쥐지 않았는데 살아있는 소유자가 있으면 True.
