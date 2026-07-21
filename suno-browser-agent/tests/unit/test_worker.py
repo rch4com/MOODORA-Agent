@@ -1,0 +1,91 @@
+import asyncio
+
+import pytest
+
+from application.app_context import AppContext
+from application.worker import JobWorker
+from core.config import Settings
+from core.types import JobState, JobType
+
+
+def _ctx(tmp_path) -> AppContext:
+    return AppContext.build(
+        Settings(app_data_dir=tmp_path / "app", output_dir=tmp_path / "out")
+    )
+
+
+class _FakeRuntimeForWorker:
+    def __init__(self):
+        self.interaction_lock = asyncio.Lock()
+        self._running = False
+
+    @property
+    def running(self):
+        return self._running
+
+    def profile_locked_by_other(self):
+        return False
+
+    async def start(self):
+        self._running = True
+
+    async def page(self):
+        return None
+
+
+@pytest.fixture
+def ctx(tmp_path, monkeypatch):
+    context = _ctx(tmp_path)
+    monkeypatch.setattr(context, "runtime", _FakeRuntimeForWorker())
+    return context
+
+
+async def test_worker_parks_on_login_required(ctx, monkeypatch):
+    import application.worker as worker_module
+    from browser.pages.login_page import SessionProbe
+
+    async def fake_probe(page, catalog):
+        return SessionProbe("no", "login")
+
+    monkeypatch.setattr(worker_module, "probe", fake_probe)
+    worker = JobWorker(ctx, create_url="about:blank")
+    job = ctx.job_service.create_job(JobType.GENERATE, {"prompt": "x"})
+    await worker.process(job)
+    loaded = ctx.repo.get(job.id)
+    assert loaded.state == JobState.USER_ACTION_REQUIRED
+    assert loaded.user_action_reason == "login"
+    assert loaded.resume_state == "checking_login"
+
+
+async def test_worker_advances_to_navigating_when_logged_in(ctx, monkeypatch):
+    import application.worker as worker_module
+    from browser.pages.login_page import SessionProbe
+
+    async def fake_probe(page, catalog):
+        return SessionProbe("yes", None)
+
+    async def fake_goto(page, url):
+        return None
+
+    monkeypatch.setattr(worker_module, "probe", fake_probe)
+    monkeypatch.setattr(worker_module, "goto", fake_goto)
+    worker = JobWorker(ctx, create_url="about:blank")
+    job = ctx.job_service.create_job(JobType.GENERATE, {"prompt": "x"})
+    await worker.process(job)
+    # Task 5 범위: NAVIGATING 이후 핸들러가 없어 그 상태로 주차된다
+    assert ctx.repo.get(job.id).state == JobState.NAVIGATING
+
+
+async def test_worker_fails_job_on_unexpected_error(ctx, monkeypatch):
+    import application.worker as worker_module
+
+    async def boom_probe(page, catalog):
+        raise RuntimeError("weird")
+
+    monkeypatch.setattr(worker_module, "probe", boom_probe)
+    worker = JobWorker(ctx, create_url="about:blank")
+    job = ctx.job_service.create_job(JobType.GENERATE, {"prompt": "x"})
+    await worker.process(job)
+    loaded = ctx.repo.get(job.id)
+    assert loaded.state == JobState.FAILED
+    assert loaded.error_code == "NAVIGATION"

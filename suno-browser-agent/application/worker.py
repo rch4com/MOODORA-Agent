@@ -1,0 +1,107 @@
+"""Job 워커 (스펙 §3.1 동시 1개). 브라우저 상호작용의 유일한 실행자.
+
+승인·개입은 Job을 '주차'시킨다 — approve/resume 도구가 상태를 되돌리고
+wake()로 깨우면 워커가 이어서 처리한다. CAPTCHA·로그인은 판별만 하고
+USER_ACTION_REQUIRED로 넘긴다(우회 금지, 스펙 §3.2).
+"""
+
+import asyncio
+import logging
+
+from application.app_context import AppContext
+from browser.pages.base_page import goto
+from browser.pages.login_page import probe
+from core.config import SUNO_CREATE_URL
+from core.exceptions import NavigationError, SunoBrowserError
+from core.types import JobState, JobType
+from persistence.models import Job
+
+logger = logging.getLogger(__name__)
+
+
+class JobWorker:
+    def __init__(self, ctx: AppContext, create_url: str = SUNO_CREATE_URL):
+        self._ctx = ctx
+        self._create_url = create_url
+        self._wake = asyncio.Event()
+        self._task: asyncio.Task | None = None
+        self._handlers = {
+            JobState.QUEUED: self._to_starting,
+            JobState.STARTING_BROWSER: self._start_browser,
+            JobState.CHECKING_LOGIN: self._check_login,
+        }
+
+    # ── 수명 주기 ────────────────────────────────────────────────
+
+    def ensure_started(self) -> None:
+        if self._task is None or self._task.done():
+            self._task = asyncio.get_running_loop().create_task(self.run())
+
+    def wake(self) -> None:
+        self._wake.set()
+
+    async def run(self) -> None:
+        while True:
+            job = self._next_job()
+            if job is None:
+                self._wake.clear()
+                await self._wake.wait()
+                continue
+            await self.process(job)
+
+    def _next_job(self) -> Job | None:
+        queued = self._ctx.repo.list_jobs(state=JobState.QUEUED, limit=1)
+        if queued:
+            return queued[0]
+        approved = [
+            j
+            for j in self._ctx.repo.list_jobs(
+                state=JobState.AWAITING_APPROVAL, limit=20
+            )
+            if j.approved_at is not None
+        ]
+        return approved[0] if approved else None
+
+    # ── 처리 ─────────────────────────────────────────────────────
+
+    async def process(self, job: Job) -> None:
+        svc = self._ctx.job_service
+        try:
+            while True:
+                handler = self._handlers.get(job.state)
+                if handler is None:
+                    return  # 주차 (승인 대기·개입 대기·이후 계획 범위)
+                await handler(job)
+        except SunoBrowserError as exc:
+            svc.transition(job, JobState.FAILED, error=exc)
+        except Exception as exc:  # noqa: BLE001 - 워커는 죽지 않는다
+            logger.exception("worker unexpected error job=%s", job.id)
+            svc.transition(
+                job, JobState.FAILED, error=NavigationError(str(exc))
+            )
+
+    async def _to_starting(self, job: Job) -> None:
+        self._ctx.job_service.transition(
+            job, JobState.STARTING_BROWSER, current_step="browser"
+        )
+
+    async def _start_browser(self, job: Job) -> None:
+        async with self._ctx.runtime.interaction_lock:
+            await self._ctx.runtime.start()
+        self._ctx.job_service.transition(
+            job, JobState.CHECKING_LOGIN, current_step="login"
+        )
+
+    async def _check_login(self, job: Job) -> None:
+        svc = self._ctx.job_service
+        async with self._ctx.runtime.interaction_lock:
+            page = await self._ctx.runtime.page()
+            result = await probe(page, self._ctx.catalog)
+        if result.logged_in != "yes":
+            svc.transition(
+                job,
+                JobState.USER_ACTION_REQUIRED,
+                reason=result.user_action_reason or "login",
+            )
+            return
+        svc.transition(job, JobState.NAVIGATING, current_step="navigate")
