@@ -20,10 +20,20 @@ class BrowserRuntime:
         self._pw: Playwright | None = None
         self._context: BrowserContext | None = None
         self._op_lock = asyncio.Lock()
+        self._interaction_lock = asyncio.Lock()
 
     @property
     def running(self) -> bool:
         return self._context is not None
+
+    @property
+    def interaction_lock(self) -> asyncio.Lock:
+        """화면 판독·조작 구간의 단일 직렬화 지점.
+
+        세션 서비스와 JobWorker가 공유한다. 획득 순서는 항상
+        interaction_lock -> _op_lock 단방향(역순 금지 — 데드락 방지).
+        """
+        return self._interaction_lock
 
     def profile_locked_by_other(self) -> bool:
         return self._lock.locked_by_other()

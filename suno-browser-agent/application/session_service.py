@@ -63,18 +63,17 @@ class BrowserSessionService:
         self._catalog = catalog
         self._create_url = create_url
         self._repo = repo
-        self._svc_lock = asyncio.Lock()
 
     async def status(self) -> SessionStatus:
-        async with self._svc_lock:
+        async with self._runtime.interaction_lock:
             return await self._status_unlocked()
 
     async def open_browser(self) -> SessionStatus:
-        async with self._svc_lock:
+        async with self._runtime.interaction_lock:
             return await self._open_unlocked()
 
     async def detect_capabilities(self) -> dict:
-        async with self._svc_lock:
+        async with self._runtime.interaction_lock:
             await self._open_unlocked()
             page = await self._runtime.page()
             return await detect(page, self._catalog)

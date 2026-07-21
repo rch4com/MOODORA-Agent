@@ -16,6 +16,7 @@ class FakeRuntime:
         self._running = running
         self._locked = locked
         self.started = False
+        self.interaction_lock = asyncio.Lock()
 
     @property
     def running(self) -> bool:
@@ -84,6 +85,7 @@ class SlowRuntime:
         self.active = 0
         self.max_active = 0
         self._running = False
+        self.interaction_lock = asyncio.Lock()
 
     @property
     def running(self):

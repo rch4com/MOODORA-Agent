@@ -125,3 +125,9 @@ async def test_page_prefers_most_recent_open_page(tmp_path):
 
     runtime._context = _Ctx()
     assert await runtime.page() is second
+
+
+def test_interaction_lock_is_shared_property(tmp_path):
+    runtime = BrowserRuntime(_settings(tmp_path))
+    assert isinstance(runtime.interaction_lock, asyncio.Lock)
+    assert runtime.interaction_lock is runtime.interaction_lock
