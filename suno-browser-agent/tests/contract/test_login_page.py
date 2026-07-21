@@ -30,3 +30,8 @@ async def test_unknown_page(browser_page, catalog):
     assert await probe(browser_page, catalog) == SessionProbe(
         "unknown", "unknown_dialog"
     )
+
+
+async def test_captcha_iframe_only_page(browser_page, catalog):
+    await browser_page.goto(fixture_uri("captcha_iframe_only.html"))
+    assert await probe(browser_page, catalog) == SessionProbe("unknown", "captcha")
