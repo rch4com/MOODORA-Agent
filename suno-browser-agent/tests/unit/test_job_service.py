@@ -93,3 +93,32 @@ def test_error_fields_cleared_after_user_action_resolved(service):
     assert loaded.error_code is None
     assert loaded.error_message is None
     assert loaded.requires_user_action is False
+
+
+def test_transition_failure_restores_memory_state(tmp_path):
+    from persistence.database import connect
+    from persistence.repositories import JobRepository
+
+    conn = connect(tmp_path / "atomic.sqlite3")
+    svc = JobService(
+        JobRepository(conn), app_version="0.1.0", catalog_version="2026.07.1"
+    )
+    job = svc.create_job(JobType.GENERATE, {"prompt": "x"})
+    conn.close()
+    from core.exceptions import PersistenceError
+
+    with pytest.raises(PersistenceError):
+        svc.transition(job, JobState.STARTING_BROWSER)
+    assert job.state == JobState.QUEUED
+    assert job.started_at is None
+
+
+def test_every_state_change_has_matching_event(service):
+    job = service.create_job(JobType.GENERATE, {"prompt": "x"})
+    service.transition(job, JobState.STARTING_BROWSER)
+    service.transition(job, JobState.CHECKING_LOGIN)
+    events = service.repo.events(job.id)
+    changes = [e for e in events if e["event_type"] == "state_changed"]
+    assert [e["new_state"] for e in changes] == [
+        "queued", "starting_browser", "checking_login",
+    ]

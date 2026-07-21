@@ -27,6 +27,19 @@ class JobRepository:
         except sqlite3.Error as e:
             raise PersistenceError(f"job insert 실패: {e}") from e
 
+    def create_with_event(self, job: Job) -> None:
+        cols = ", ".join(_JOB_COLUMNS)
+        marks = ", ".join("?" for _ in _JOB_COLUMNS)
+        try:
+            with self._conn:
+                self._conn.execute(
+                    f"INSERT INTO jobs ({cols}) VALUES ({marks})",
+                    self._to_row(job),
+                )
+                self._insert_event(job.id, "created", None, job.state, None)
+        except sqlite3.Error as e:
+            raise PersistenceError(f"job create 실패: {e}") from e
+
     def get(self, job_id: str) -> Job | None:
         try:
             row = self._conn.execute(
@@ -47,6 +60,26 @@ class JobRepository:
                 )
         except sqlite3.Error as e:
             raise PersistenceError(f"job update 실패: {e}") from e
+
+    def save_with_event(
+        self,
+        job: Job,
+        event_type: str,
+        old_state: JobState | None,
+        new_state: JobState | None,
+        payload: dict | None = None,
+    ) -> None:
+        job.updated_at = utcnow()
+        assigns = ", ".join(f"{c} = ?" for c in _JOB_COLUMNS if c != "id")
+        values = [v for c, v in zip(_JOB_COLUMNS, self._to_row(job)) if c != "id"]
+        try:
+            with self._conn:
+                self._conn.execute(
+                    f"UPDATE jobs SET {assigns} WHERE id = ?", (*values, job.id)
+                )
+                self._insert_event(job.id, event_type, old_state, new_state, payload)
+        except sqlite3.Error as e:
+            raise PersistenceError(f"job save 실패: {e}") from e
 
     def list_jobs(
         self, state: JobState | None = None, limit: int = 20
@@ -76,25 +109,7 @@ class JobRepository:
     ) -> None:
         try:
             with self._conn:
-                (seq,) = self._conn.execute(
-                    "SELECT COALESCE(MAX(sequence), 0) + 1 FROM job_events "
-                    "WHERE job_id = ?",
-                    (job_id,),
-                ).fetchone()
-                self._conn.execute(
-                    "INSERT INTO job_events "
-                    "(job_id, sequence, occurred_at, event_type, old_state, "
-                    " new_state, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    (
-                        job_id,
-                        seq,
-                        utcnow(),
-                        event_type,
-                        old_state.value if old_state else None,
-                        new_state.value if new_state else None,
-                        json.dumps(payload, ensure_ascii=False) if payload else None,
-                    ),
-                )
+                self._insert_event(job_id, event_type, old_state, new_state, payload)
         except sqlite3.Error as e:
             raise PersistenceError(f"event insert 실패: {e}") from e
 
@@ -107,6 +122,36 @@ class JobRepository:
             return [dict(r) for r in rows]
         except sqlite3.Error as e:
             raise PersistenceError(f"event select 실패: {e}") from e
+
+    def _insert_event(
+        self,
+        job_id: str,
+        event_type: str,
+        old_state: JobState | None,
+        new_state: JobState | None,
+        payload: dict | None,
+    ) -> None:
+        # 호출자는 트랜잭션(with self._conn) 안에서 부른다.
+        # MAX+1 sequence는 단일 프로세스·단일 커넥션 전제(스펙 §4.1)에서 안전하다.
+        (seq,) = self._conn.execute(
+            "SELECT COALESCE(MAX(sequence), 0) + 1 FROM job_events "
+            "WHERE job_id = ?",
+            (job_id,),
+        ).fetchone()
+        self._conn.execute(
+            "INSERT INTO job_events "
+            "(job_id, sequence, occurred_at, event_type, old_state, "
+            " new_state, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                job_id,
+                seq,
+                utcnow(),
+                event_type,
+                old_state.value if old_state else None,
+                new_state.value if new_state else None,
+                json.dumps(payload, ensure_ascii=False) if payload else None,
+            ),
+        )
 
     @staticmethod
     def _to_row(job: Job) -> tuple:

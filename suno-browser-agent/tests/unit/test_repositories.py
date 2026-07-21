@@ -88,3 +88,16 @@ def test_read_errors_wrapped_as_persistence_error(tmp_path):
         repo.list_jobs()
     with pytest.raises(PersistenceError):
         repo.events("job_x")
+
+
+def test_save_with_event_is_atomic_on_failure(tmp_path):
+    conn = connect(tmp_path / "agent.sqlite3")
+    repo = JobRepository(conn)
+    job = make_job()
+    repo.create_with_event(job)
+    assert [e["event_type"] for e in repo.events(job.id)] == ["created"]
+    conn.close()
+    from core.exceptions import PersistenceError
+    from core.types import JobState
+    with pytest.raises(PersistenceError):
+        repo.save_with_event(job, "state_changed", JobState.DRAFT, JobState.QUEUED)

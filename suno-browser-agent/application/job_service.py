@@ -1,8 +1,11 @@
 """Job 생명주기 서비스. 상태 전환은 이 클래스의 transition()에서만 수행한다."""
 
+import dataclasses
+
 from application.state_machine import ensure_transition
 from core.exceptions import (
     InvalidStateTransitionError,
+    PersistenceError,
     SubmitStateUnknownError,
     SunoBrowserError,
 )
@@ -30,8 +33,7 @@ class JobService:
             app_version=self._app_version,
             catalog_version=self._catalog_version,
         )
-        self.repo.create(job)
-        self.repo.append_event(job.id, "created", None, JobState.DRAFT)
+        self.repo.create_with_event(job)
         return self.transition(job, JobState.QUEUED)
 
     def transition(
@@ -43,6 +45,7 @@ class JobService:
         error: SunoBrowserError | None = None,
     ) -> Job:
         ensure_transition(job.state, new_state)
+        snapshot = dataclasses.replace(job)
         old_state = job.state
         if (
             old_state == JobState.USER_ACTION_REQUIRED
@@ -62,23 +65,25 @@ class JobService:
             job.started_at = utcnow()
         if new_state == JobState.COMPLETED:
             job.completed_at = utcnow()
-        self.repo.save(job)
-        self.repo.append_event(
-            job.id, "state_changed", old_state, new_state,
-            {"reason": reason} if reason else None,
-        )
+        try:
+            self.repo.save_with_event(
+                job, "state_changed", old_state, new_state,
+                {"reason": reason} if reason else None,
+            )
+        except PersistenceError:
+            for f in dataclasses.fields(job):
+                setattr(job, f.name, getattr(snapshot, f.name))
+            raise
         return job
 
     def mark_submit_attempted(self, job: Job) -> Job:
         job.submit_attempted_at = utcnow()
-        self.repo.save(job)
-        self.repo.append_event(job.id, "submit_attempted", job.state, job.state)
+        self.repo.save_with_event(job, "submit_attempted", job.state, job.state)
         return job
 
     def confirm_submit(self, job: Job) -> Job:
         job.submit_confirmed = True
-        self.repo.save(job)
-        self.repo.append_event(job.id, "submit_confirmed", job.state, job.state)
+        self.repo.save_with_event(job, "submit_confirmed", job.state, job.state)
         return job
 
     def ensure_can_submit(self, job: Job) -> None:
