@@ -2,23 +2,27 @@
 
 from mcp.server.fastmcp import FastMCP
 
-from application.session_service import BrowserSessionService, SessionService
-from browser.locator_catalog import LocatorCatalog
-from browser.runtime import BrowserRuntime
+from application.session_service import SessionService
 from core.config import Settings
-from persistence.database import connect
-from persistence.repositories import JobRepository
-from tools import info_tools, session_tools
+from tools import audio_tools, info_tools, session_tools, task_tools
 
 
 def build_server(
     settings: Settings, sessions: SessionService | None = None
 ) -> FastMCP:
-    if sessions is None:
-        from application.app_context import AppContext
-
-        sessions = AppContext.build(settings).sessions
     mcp = FastMCP("suno-browser-agent")
-    session_tools.register(mcp, sessions)
-    info_tools.register(mcp, sessions)
+    if sessions is not None:
+        session_tools.register(mcp, sessions)
+        info_tools.register(mcp, sessions)
+        return mcp
+
+    from application.app_context import AppContext
+    from application.worker import JobWorker
+
+    ctx = AppContext.build(settings)
+    worker = JobWorker(ctx)
+    session_tools.register(mcp, ctx.sessions)
+    info_tools.register(mcp, ctx.sessions)
+    task_tools.register(mcp, ctx.job_service)
+    audio_tools.register(mcp, ctx.job_service, ctx.settings, worker)
     return mcp

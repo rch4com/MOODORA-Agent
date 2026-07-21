@@ -14,6 +14,12 @@ async def test_session_status_tool_registered(tmp_path):
     assert "suno_get_session_status" in names
     assert "suno_open_browser" in names
     assert "suno_list_capabilities" in names
+    for name in (
+        "suno_generate_music", "suno_generate_custom_music",
+        "suno_approve_task", "suno_resume_task",
+        "suno_get_task", "suno_list_tasks", "suno_cancel_task",
+    ):
+        assert name in names
 
 
 async def test_get_session_status_envelope():
