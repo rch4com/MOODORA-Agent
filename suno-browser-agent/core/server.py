@@ -15,11 +15,9 @@ def build_server(
     settings: Settings, sessions: SessionService | None = None
 ) -> FastMCP:
     if sessions is None:
-        runtime = BrowserRuntime(settings)
-        repo = JobRepository(connect(settings.db_path))
-        sessions = BrowserSessionService(
-            runtime, LocatorCatalog.default(), repo=repo
-        )
+        from application.app_context import AppContext
+
+        sessions = AppContext.build(settings).sessions
     mcp = FastMCP("suno-browser-agent")
     session_tools.register(mcp, sessions)
     info_tools.register(mcp, sessions)
