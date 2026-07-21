@@ -59,3 +59,50 @@ async def test_stop_releases_lock_even_if_close_fails(tmp_path):
     other = ProfileLock(settings.profile_dir)
     other.acquire()
     other.release()
+
+
+import asyncio
+
+
+class _FakeContext:
+    pages = []
+
+    async def close(self):
+        pass
+
+
+class _FakeChromium:
+    def __init__(self, counter):
+        self._counter = counter
+
+    async def launch_persistent_context(self, *args, **kwargs):
+        self._counter["launches"] += 1
+        await asyncio.sleep(0.05)
+        return _FakeContext()
+
+
+class _FakePw:
+    def __init__(self, counter):
+        self.chromium = _FakeChromium(counter)
+
+    async def stop(self):
+        pass
+
+
+class _FakePwFactory:
+    def __init__(self, counter):
+        self._counter = counter
+
+    async def start(self):
+        return _FakePw(self._counter)
+
+
+async def test_concurrent_start_launches_once(tmp_path, monkeypatch):
+    counter = {"launches": 0}
+    monkeypatch.setattr(
+        runtime_module, "async_playwright", lambda: _FakePwFactory(counter)
+    )
+    runtime = BrowserRuntime(_settings(tmp_path))
+    await asyncio.gather(runtime.start(), runtime.start())
+    assert counter["launches"] == 1
+    await runtime.stop()

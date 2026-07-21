@@ -4,6 +4,8 @@
 (Settings 가드), Page Object·Workflow는 이 런타임을 통해서만 페이지를 얻는다.
 """
 
+import asyncio
+
 from playwright.async_api import BrowserContext, Page, Playwright, async_playwright
 
 from browser.profile_manager import ProfileLock
@@ -17,6 +19,7 @@ class BrowserRuntime:
         self._lock = ProfileLock(settings.profile_dir)
         self._pw: Playwright | None = None
         self._context: BrowserContext | None = None
+        self._op_lock = asyncio.Lock()
 
     @property
     def running(self) -> bool:
@@ -26,6 +29,10 @@ class BrowserRuntime:
         return self._lock.locked_by_other()
 
     async def start(self) -> BrowserContext:
+        async with self._op_lock:
+            return await self._start_locked()
+
+    async def _start_locked(self) -> BrowserContext:
         if self._context is not None:
             return self._context
         self._lock.acquire()
@@ -55,6 +62,10 @@ class BrowserRuntime:
         return await context.new_page()
 
     async def stop(self) -> None:
+        async with self._op_lock:
+            await self._stop_locked()
+
+    async def _stop_locked(self) -> None:
         context, self._context = self._context, None
         pw, self._pw = self._pw, None
         try:

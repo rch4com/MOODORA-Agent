@@ -4,11 +4,13 @@ BrowserSessionService가 실제 구현이고, NullSessionService는 브라우저
 서버를 조립해야 하는 테스트·진단 경로용이다.
 """
 
+import asyncio
 from dataclasses import dataclass
 from typing import Protocol
 
 from browser.locator_catalog import LocatorCatalog
 from browser.pages.login_page import probe
+from browser.runtime import BrowserRuntime
 from core.config import SUNO_CREATE_URL
 
 
@@ -44,10 +46,11 @@ class NullSessionService:
 class BrowserSessionService:
     """BrowserRuntime + SessionProbe 기반 실제 세션 서비스."""
 
-    def __init__(self, runtime, catalog: LocatorCatalog, create_url: str = SUNO_CREATE_URL):
+    def __init__(self, runtime: BrowserRuntime, catalog: LocatorCatalog, create_url: str = SUNO_CREATE_URL):
         self._runtime = runtime
         self._catalog = catalog
         self._create_url = create_url
+        self._svc_lock = asyncio.Lock()
 
     async def status(self) -> SessionStatus:
         if not self._runtime.running:
@@ -67,7 +70,8 @@ class BrowserSessionService:
         )
 
     async def open_browser(self) -> SessionStatus:
-        await self._runtime.start()
-        page = await self._runtime.page()
-        await page.goto(self._create_url)
-        return await self.status()
+        async with self._svc_lock:
+            await self._runtime.start()
+            page = await self._runtime.page()
+            await page.goto(self._create_url)
+            return await self.status()
