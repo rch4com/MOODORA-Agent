@@ -7,6 +7,8 @@ Playwright 해석(실제 탐색)은 Plan 2의 Page Object에서 수행한다.
 import json
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
+from typing import Mapping
 
 from core.exceptions import ConfigurationError, LocatorNotFoundError
 
@@ -21,7 +23,7 @@ _DEFAULT_PATH = (
 @dataclass(frozen=True, eq=True)
 class LocatorSpec:
     by: str
-    params: dict[str, str]
+    params: Mapping[str, str]
 
     def __post_init__(self):
         if self.by not in ALLOWED_BY:
@@ -54,7 +56,7 @@ class LocatorCatalog:
                         raise ConfigurationError(
                             f"'by' 누락: {page_name}.{element_name}"
                         )
-                    parsed.append(LocatorSpec(by=by, params=raw))
+                    parsed.append(LocatorSpec(by=by, params=MappingProxyType(raw)))
                 pages[page_name][element_name] = parsed
         return cls(version=version, pages=pages)
 

@@ -53,3 +53,10 @@ def test_candidates_returns_copy():
     specs = catalog.candidates("create", "prompt_input")
     specs.clear()
     assert len(catalog.candidates("create", "prompt_input")) == 2
+
+
+def test_params_are_read_only():
+    catalog = LocatorCatalog.default()
+    spec = catalog.candidates("create", "prompt_input")[0]
+    with pytest.raises(TypeError):
+        spec.params["name"] = "x"
