@@ -72,3 +72,56 @@ async def test_tool_wraps_browser_errors_in_envelope():
     body2 = await open_browser(ExplodingService())
     assert body2["success"] is False
     assert body2["tool"] == "suno_open_browser"
+
+
+import asyncio
+
+from browser.locator_catalog import LocatorCatalog
+
+
+class SlowRuntime:
+    def __init__(self):
+        self.active = 0
+        self.max_active = 0
+        self._running = False
+
+    @property
+    def running(self):
+        return self._running
+
+    def profile_locked_by_other(self):
+        return False
+
+    async def start(self):
+        self._running = True
+
+    async def page(self):
+        self.active += 1
+        self.max_active = max(self.max_active, self.active)
+        await asyncio.sleep(0.02)
+        self.active -= 1
+        return None
+
+
+async def test_service_calls_are_serialized(monkeypatch):
+    import application.session_service as ss
+    from browser.pages.login_page import SessionProbe
+
+    async def fake_probe(page, catalog):
+        return SessionProbe("yes", None)
+
+    async def fake_detect(page, catalog):
+        return {"models": [], "modes": [], "options": {}, "catalog_version": "x"}
+
+    async def fake_goto(page, url):
+        return None
+
+    monkeypatch.setattr(ss, "probe", fake_probe)
+    monkeypatch.setattr(ss, "detect", fake_detect)
+    monkeypatch.setattr(ss, "goto", fake_goto)
+    runtime = SlowRuntime()
+    service = ss.BrowserSessionService(runtime, LocatorCatalog.default())
+    # detect를 먼저 시작해야 구 구현의 "락 밖 page() 접근"이
+    # 뒤따르는 open_browser의 락 내 page()와 실제로 겹친다 (RED 성립 조건).
+    await asyncio.gather(service.detect_capabilities(), service.open_browser())
+    assert runtime.max_active == 1

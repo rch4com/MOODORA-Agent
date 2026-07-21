@@ -60,6 +60,20 @@ class BrowserSessionService:
         self._svc_lock = asyncio.Lock()
 
     async def status(self) -> SessionStatus:
+        async with self._svc_lock:
+            return await self._status_unlocked()
+
+    async def open_browser(self) -> SessionStatus:
+        async with self._svc_lock:
+            return await self._open_unlocked()
+
+    async def detect_capabilities(self) -> dict:
+        async with self._svc_lock:
+            await self._open_unlocked()
+            page = await self._runtime.page()
+            return await detect(page, self._catalog)
+
+    async def _status_unlocked(self) -> SessionStatus:
         if not self._runtime.running:
             return SessionStatus(
                 browser_running=False,
@@ -76,14 +90,8 @@ class BrowserSessionService:
             profile_locked=False,
         )
 
-    async def open_browser(self) -> SessionStatus:
-        async with self._svc_lock:
-            await self._runtime.start()
-            page = await self._runtime.page()
-            await goto(page, self._create_url)
-            return await self.status()
-
-    async def detect_capabilities(self) -> dict:
-        await self.open_browser()
+    async def _open_unlocked(self) -> SessionStatus:
+        await self._runtime.start()
         page = await self._runtime.page()
-        return await detect(page, self._catalog)
+        await goto(page, self._create_url)
+        return await self._status_unlocked()
