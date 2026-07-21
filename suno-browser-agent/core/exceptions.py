@@ -86,3 +86,7 @@ class PersistenceError(SunoBrowserError):
 
 class InvalidStateTransitionError(SunoBrowserError):
     pass
+
+
+class JobNotFoundError(SunoBrowserError):
+    pass

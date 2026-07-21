@@ -1,0 +1,68 @@
+import pytest
+
+from application.job_service import JobService
+from core.types import JobState, JobType
+from persistence.database import connect
+from persistence.repositories import JobRepository
+from tools.task_tools import cancel_task, get_task, job_summary, list_tasks
+
+
+@pytest.fixture
+def service(tmp_path):
+    conn = connect(tmp_path / "tools.sqlite3")
+    yield JobService(
+        JobRepository(conn), app_version="0.1.0", catalog_version="2026.07.1"
+    )
+    conn.close()
+
+
+def test_job_summary_excludes_full_prompt(service):
+    long_prompt = "비 오는 서울 " * 50
+    job = service.create_job(JobType.GENERATE, {"prompt": long_prompt})
+    summary = job_summary(job)
+    assert len(summary["title"]) <= 40
+    assert "request_json" not in summary
+    assert summary["state"] == "queued"
+
+
+async def test_get_task_returns_envelope(service):
+    job = service.create_job(JobType.GENERATE, {"prompt": "x"})
+    body = await get_task(service, job.id)
+    assert body["success"] is True
+    assert body["data"]["id"] == job.id
+
+
+async def test_get_task_missing_id(service):
+    body = await get_task(service, "job_missing")
+    assert body["success"] is False
+    assert body["error"]["code"] == "JOB_NOT_FOUND"
+
+
+async def test_list_tasks_filters_state(service):
+    a = service.create_job(JobType.GENERATE, {"prompt": "a"})
+    service.transition(a, JobState.STARTING_BROWSER)
+    service.create_job(JobType.GENERATE, {"prompt": "b"})
+    body = await list_tasks(service, state="queued")
+    assert [j["title"] for j in body["data"]["jobs"]] == ["b"]
+
+
+async def test_cancel_unsubmitted(service):
+    job = service.create_job(JobType.GENERATE, {"prompt": "x"})
+    body = await cancel_task(service, job.id)
+    assert body["success"] is True
+    assert body["data"]["submitted"] is False
+    assert service.repo.get(job.id).state == JobState.CANCELLED
+
+
+async def test_cancel_completed_fails(service):
+    job = service.create_job(JobType.GENERATE, {"prompt": "x"})
+    for s in (
+        JobState.STARTING_BROWSER, JobState.CHECKING_LOGIN, JobState.NAVIGATING,
+        JobState.FILLING_FORM, JobState.SUBMITTING,
+        JobState.WAITING_FOR_GENERATION, JobState.RESULT_DETECTED,
+        JobState.DOWNLOADING, JobState.COMPLETED,
+    ):
+        service.transition(job, s)
+    body = await cancel_task(service, job.id)
+    assert body["success"] is False
+    assert body["error"]["code"] == "INVALID_STATE_TRANSITION"
