@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 
 import pytest
 
@@ -86,6 +87,48 @@ async def test_worker_advances_to_navigating_when_logged_in(ctx, monkeypatch):
     # Task 6: approval_required defaults to True, so after filling form, parks at AWAITING_APPROVAL
     loaded = ctx.repo.get(job.id)
     assert loaded.state == JobState.AWAITING_APPROVAL
+
+
+async def test_resumed_job_is_picked_up_by_run_loop(ctx, monkeypatch):
+    import application.worker as worker_module
+    from unittest.mock import AsyncMock
+
+    from browser.pages.login_page import SessionProbe
+
+    calls = {"n": 0}
+
+    async def fake_probe(page, catalog):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return SessionProbe("no", "captcha")
+        return SessionProbe("yes", None)
+
+    async def fake_goto(page, url):
+        return None
+
+    monkeypatch.setattr(worker_module, "probe", fake_probe)
+    monkeypatch.setattr(worker_module, "goto", fake_goto)
+    monkeypatch.setattr(
+        worker_module, "CreatePage", lambda page, catalog: AsyncMock()
+    )
+    worker = JobWorker(ctx, create_url="about:blank")
+    job = ctx.job_service.create_job(JobType.GENERATE, {"prompt": "x"})
+    await worker.process(job)
+    assert ctx.repo.get(job.id).state == JobState.USER_ACTION_REQUIRED
+
+    job = ctx.repo.get(job.id)
+    ctx.job_service.transition(job, JobState(job.resume_state))
+
+    worker.ensure_started()
+    worker.wake()
+    for _ in range(100):
+        await asyncio.sleep(0.01)
+        if ctx.repo.get(job.id).state == JobState.AWAITING_APPROVAL:
+            break
+    assert ctx.repo.get(job.id).state == JobState.AWAITING_APPROVAL
+    worker._task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await worker._task
 
 
 async def test_worker_fails_job_on_unexpected_error(ctx, monkeypatch):

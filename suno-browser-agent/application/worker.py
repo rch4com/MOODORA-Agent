@@ -58,6 +58,15 @@ class JobWorker:
         queued = self._ctx.repo.list_jobs(state=JobState.QUEUED, limit=1)
         if queued:
             return queued[0]
+        # resume 등으로 파이프라인 중간 상태에 복귀한 Job — 핸들러가 있는
+        # 상태는 전부 재획득 대상이다 (QUEUED는 위에서, AWAITING_APPROVAL은
+        # 승인 술어가 필요해 아래에서 별도 처리).
+        for state in self._handlers:
+            if state in (JobState.QUEUED, JobState.AWAITING_APPROVAL):
+                continue
+            in_progress = self._ctx.repo.list_jobs(state=state, limit=1)
+            if in_progress:
+                return in_progress[0]
         approved = [
             j
             for j in self._ctx.repo.list_jobs(
