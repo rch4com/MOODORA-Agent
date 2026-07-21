@@ -5,6 +5,8 @@ from browser.pages.base_page import exists, find
 from core.exceptions import LocatorAmbiguousError, LocatorNotFoundError
 from tests.contract.conftest import fixture_uri
 
+pytestmark = pytest.mark.contract
+
 
 @pytest.fixture
 def catalog() -> LocatorCatalog:

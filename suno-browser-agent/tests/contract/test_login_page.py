@@ -4,6 +4,8 @@ from browser.locator_catalog import LocatorCatalog
 from browser.pages.login_page import SessionProbe, probe
 from tests.contract.conftest import fixture_uri
 
+pytestmark = pytest.mark.contract
+
 
 @pytest.fixture
 def catalog() -> LocatorCatalog:
