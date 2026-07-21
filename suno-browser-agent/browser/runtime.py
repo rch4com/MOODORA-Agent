@@ -56,9 +56,15 @@ class BrowserRuntime:
         return self._context
 
     async def page(self) -> Page:
+        """가장 최근에 열린(닫히지 않은) 페이지를 반환한다.
+
+        OAuth 로그인 팝업 등 새 페이지가 뜨는 경우 최신 페이지가 사용자
+        상호작용의 실제 대상이다. 팝업이 닫히면 다시 원래 페이지로 돌아간다.
+        """
         context = await self.start()
-        if context.pages:
-            return context.pages[0]
+        open_pages = [p for p in context.pages if not p.is_closed()]
+        if open_pages:
+            return open_pages[-1]
         return await context.new_page()
 
     async def stop(self) -> None:

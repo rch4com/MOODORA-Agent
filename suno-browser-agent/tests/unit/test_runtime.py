@@ -106,3 +106,22 @@ async def test_concurrent_start_launches_once(tmp_path, monkeypatch):
     await asyncio.gather(runtime.start(), runtime.start())
     assert counter["launches"] == 1
     await runtime.stop()
+
+
+class _FakeOpenPage:
+    def __init__(self, closed=False):
+        self._closed = closed
+
+    def is_closed(self):
+        return self._closed
+
+
+async def test_page_prefers_most_recent_open_page(tmp_path):
+    runtime = BrowserRuntime(_settings(tmp_path))
+    first, second, closed = _FakeOpenPage(), _FakeOpenPage(), _FakeOpenPage(closed=True)
+
+    class _Ctx:
+        pages = [first, second, closed]
+
+    runtime._context = _Ctx()
+    assert await runtime.page() is second
