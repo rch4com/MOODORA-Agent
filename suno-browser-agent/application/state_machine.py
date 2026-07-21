@@ -1,4 +1,11 @@
-"""Job 상태 전환 규칙. 전환 수행 자체는 JobService가 담당한다."""
+"""Job 상태 전환 규칙. 전환 수행 자체는 JobService가 담당한다.
+
+결정 사항:
+- 자기 전환 금지. CANCELLED는 모든 비터미널에서 허용.
+- PAUSED는 활성 상태에서만(DRAFT·PAUSED 제외) — DRAFT는 시작 전이라 일시정지가 무의미.
+- FAILED도 DRAFT·PAUSED에서는 불허 — PAUSED Job은 재개(QUEUED) 후에만 실패할 수 있다.
+- PAUSED의 출구는 QUEUED(재개)·CANCELLED뿐.
+"""
 
 from core.exceptions import InvalidStateTransitionError
 from core.types import JobState as S
@@ -33,10 +40,14 @@ _ALLOWED: dict[S, frozenset[S]] = {
 
 
 def can_transition(old: S, new: S) -> bool:
-    if old in TERMINAL_STATES:
+    if old in TERMINAL_STATES or old == new:
         return False
-    if new in (S.PAUSED, S.CANCELLED, S.FAILED):
+    if new is S.CANCELLED:
         return True
+    if new is S.PAUSED:
+        return old not in (S.DRAFT, S.PAUSED)
+    if new is S.FAILED:
+        return old not in (S.DRAFT, S.PAUSED)
     return new in _ALLOWED.get(old, frozenset())
 
 

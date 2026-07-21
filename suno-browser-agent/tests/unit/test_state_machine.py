@@ -41,3 +41,22 @@ def test_skipping_pipeline_stage_is_rejected():
     assert not can_transition(S.QUEUED, S.SUBMITTING)
     with pytest.raises(InvalidStateTransitionError):
         ensure_transition(S.QUEUED, S.SUBMITTING)
+
+
+@pytest.mark.parametrize(
+    "state", [S.QUEUED, S.PAUSED, S.COMPLETED, S.USER_ACTION_REQUIRED]
+)
+def test_self_transitions_rejected(state):
+    assert not can_transition(state, state)
+
+
+def test_draft_can_only_be_cancelled():
+    assert can_transition(S.DRAFT, S.CANCELLED)
+    assert not can_transition(S.DRAFT, S.PAUSED)
+    assert not can_transition(S.DRAFT, S.FAILED)
+
+
+def test_paused_resumes_or_cancels_only():
+    assert can_transition(S.PAUSED, S.QUEUED)
+    assert can_transition(S.PAUSED, S.CANCELLED)
+    assert not can_transition(S.PAUSED, S.FAILED)
