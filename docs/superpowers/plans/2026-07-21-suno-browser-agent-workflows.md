@@ -1385,7 +1385,7 @@ git commit -m "refactor(sp-a): 미사용 저장 경로 제거와 분기 정리"
 
 - [ ] `python -m pytest -q` 전체 통과 (browser 마커만 skipped)
 - [ ] `python -m pytest -m contract -q` — worker_flow 3종 포함 통과 (실제 화면 입력·1회 클릭 검증)
-- [ ] MCP 도구 12종 등록: session 2 + info 1 + task 3 + audio 4 (+ Plan 2의 open_browser 포함 재계산: get_session_status, open_browser, list_capabilities, get/list/cancel, generate/custom/approve/resume)
+- [ ] MCP 도구 10종 등록: session 2 + info 1 + task 3 + audio 4 (+ Plan 2의 open_browser 포함 재계산: get_session_status, open_browser, list_capabilities, get/list/cancel, generate/custom/approve/resume)
 - [ ] Create 클릭 계약(SUBMITTING 선커밋 → ensure_can_submit → mark → 1회 클릭)이 contract 테스트로 고정
 - [ ] 커밋 8개, TDD 아티팩트 `.superpowers/sdd/p5-task-*.txt` 존재
 

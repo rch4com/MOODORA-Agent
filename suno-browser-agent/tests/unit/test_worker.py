@@ -58,7 +58,7 @@ async def test_worker_parks_on_login_required(ctx, monkeypatch):
     assert loaded.resume_state == "checking_login"
 
 
-async def test_worker_advances_to_navigating_when_logged_in(ctx, monkeypatch):
+async def test_worker_advances_past_login_check_when_logged_in(ctx, monkeypatch):
     import application.worker as worker_module
     from browser.pages.login_page import SessionProbe
 
@@ -72,7 +72,7 @@ async def test_worker_advances_to_navigating_when_logged_in(ctx, monkeypatch):
     monkeypatch.setattr(worker_module, "goto", fake_goto)
 
     # Mock CreatePage to avoid calling methods on None page (Task 6 now handles FILLING_FORM)
-    from unittest.mock import AsyncMock, MagicMock
+    from unittest.mock import AsyncMock
 
     class FakeCreatePage:
         def __init__(self, page, catalog):

@@ -95,3 +95,19 @@ async def test_resume_wrong_state_fails(env):
     job = service.create_job(JobType.GENERATE, {"prompt": "x"})
     body = await resume_task(service, worker, job.id)
     assert body["success"] is False
+
+
+async def test_generate_music_envelopes_persistence_failure(tmp_path):
+    from core.config import Settings
+    from persistence.database import connect
+    from persistence.repositories import JobRepository
+
+    conn = connect(tmp_path / "broken.sqlite3")
+    service = JobService(
+        JobRepository(conn), app_version="0.1.0", catalog_version="2026.07.1"
+    )
+    settings = Settings(app_data_dir=tmp_path / "a", output_dir=tmp_path / "o")
+    conn.close()
+    body = await generate_music(service, settings, _FakeWorker(), prompt="x")
+    assert body["success"] is False
+    assert body["error"]["code"] == "PERSISTENCE"

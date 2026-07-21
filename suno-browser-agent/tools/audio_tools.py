@@ -33,11 +33,14 @@ async def generate_music(
         if require_approval is None
         else require_approval
     )
-    job = job_service.create_job(
-        JobType.GENERATE,
-        {"prompt": prompt, "instrumental": instrumental},
-        approval_required=approval,
-    )
+    try:
+        job = job_service.create_job(
+            JobType.GENERATE,
+            {"prompt": prompt, "instrumental": instrumental},
+            approval_required=approval,
+        )
+    except SunoBrowserError as exc:
+        return fail("suno_generate_music", exc)
     worker.ensure_started()
     worker.wake()
     return ok("suno_generate_music", job_summary(job))
@@ -58,16 +61,19 @@ async def generate_custom_music(
         if require_approval is None
         else require_approval
     )
-    job = job_service.create_job(
-        JobType.CUSTOM_GENERATE,
-        {
-            "title": title,
-            "lyrics": lyrics,
-            "style": style,
-            "instrumental": instrumental,
-        },
-        approval_required=approval,
-    )
+    try:
+        job = job_service.create_job(
+            JobType.CUSTOM_GENERATE,
+            {
+                "title": title,
+                "lyrics": lyrics,
+                "style": style,
+                "instrumental": instrumental,
+            },
+            approval_required=approval,
+        )
+    except SunoBrowserError as exc:
+        return fail("suno_generate_custom_music", exc)
     worker.ensure_started()
     worker.wake()
     return ok("suno_generate_custom_music", job_summary(job))
@@ -80,10 +86,10 @@ async def approve_task(job_service: JobService, worker, job_id: str) -> dict:
             raise InvalidStateTransitionError(
                 f"{job_id}: 승인 대기 상태가 아님 ({job.state.value})"
             )
+        job.approved_at = utcnow()
+        job_service.repo.save(job)
     except SunoBrowserError as exc:
         return fail("suno_approve_task", exc)
-    job.approved_at = utcnow()
-    job_service.repo.save(job)
     worker.ensure_started()
     worker.wake()
     return ok("suno_approve_task", job_summary(job))
