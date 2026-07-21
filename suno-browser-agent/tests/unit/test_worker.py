@@ -69,11 +69,23 @@ async def test_worker_advances_to_navigating_when_logged_in(ctx, monkeypatch):
 
     monkeypatch.setattr(worker_module, "probe", fake_probe)
     monkeypatch.setattr(worker_module, "goto", fake_goto)
+
+    # Mock CreatePage to avoid calling methods on None page (Task 6 now handles FILLING_FORM)
+    from unittest.mock import AsyncMock, MagicMock
+
+    class FakeCreatePage:
+        def __init__(self, page, catalog):
+            self.fill_prompt = AsyncMock()
+            self.set_instrumental = AsyncMock()
+
+    monkeypatch.setattr(worker_module, "CreatePage", FakeCreatePage)
+
     worker = JobWorker(ctx, create_url="about:blank")
     job = ctx.job_service.create_job(JobType.GENERATE, {"prompt": "x"})
     await worker.process(job)
-    # Task 5 범위: NAVIGATING 이후 핸들러가 없어 그 상태로 주차된다
-    assert ctx.repo.get(job.id).state == JobState.NAVIGATING
+    # Task 6: approval_required defaults to True, so after filling form, parks at AWAITING_APPROVAL
+    loaded = ctx.repo.get(job.id)
+    assert loaded.state == JobState.AWAITING_APPROVAL
 
 
 async def test_worker_fails_job_on_unexpected_error(ctx, monkeypatch):

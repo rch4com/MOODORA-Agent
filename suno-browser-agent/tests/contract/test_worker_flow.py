@@ -1,0 +1,109 @@
+import pytest
+
+from application.app_context import AppContext
+from application.worker import JobWorker
+from core.config import Settings
+from core.types import JobState, JobType
+from tests.contract.conftest import fixture_uri
+
+pytestmark = pytest.mark.contract
+
+
+class _ContractRuntime:
+    """계약 테스트용: 실제 Playwright page를 워커에 공급한다."""
+
+    def __init__(self, page):
+        import asyncio
+
+        self.interaction_lock = asyncio.Lock()
+        self._page = page
+
+    @property
+    def running(self):
+        return True
+
+    def profile_locked_by_other(self):
+        return False
+
+    async def start(self):
+        return None
+
+    async def page(self):
+        return self._page
+
+
+@pytest.fixture
+def ctx(tmp_path, browser_page, monkeypatch):
+    import application.worker as worker_module
+    from browser.pages.login_page import SessionProbe
+
+    # Mock probe to skip login check on fixture page
+    async def fake_probe(page, catalog):
+        return SessionProbe("yes", None)
+
+    monkeypatch.setattr(worker_module, "probe", fake_probe)
+
+    context = AppContext.build(
+        Settings(app_data_dir=tmp_path / "app", output_dir=tmp_path / "out")
+    )
+    monkeypatch.setattr(context, "runtime", _ContractRuntime(browser_page))
+    return context
+
+
+async def test_simple_flow_submits_once_after_approval(ctx):
+    worker = JobWorker(ctx, create_url=fixture_uri("create_form.html"))
+    job = ctx.job_service.create_job(
+        JobType.GENERATE, {"prompt": "비 오는 새벽 시티팝", "instrumental": True}
+    )
+    await worker.process(job)
+    parked = ctx.repo.get(job.id)
+    assert parked.state == JobState.AWAITING_APPROVAL  # 승인 대기 주차
+
+    # 승인 후 이어서 처리
+    from persistence.models import utcnow
+
+    job = ctx.repo.get(job.id)
+    job.approved_at = utcnow()
+    ctx.repo.save(job)
+    await worker.process(job)
+
+    done = ctx.repo.get(job.id)
+    assert done.state == JobState.WAITING_FOR_GENERATION
+    assert done.submit_attempted_at is not None
+    page = await ctx.runtime.page()
+    button = page.get_by_role("button", name="Create")
+    assert await button.get_attribute("data-clicks") == "1"
+
+
+async def test_custom_flow_fills_fields(ctx):
+    worker = JobWorker(ctx, create_url=fixture_uri("create_form.html"))
+    job = ctx.job_service.create_job(
+        JobType.CUSTOM_GENERATE,
+        {
+            "title": "여름 저녁",
+            "lyrics": "첫 줄\n둘째 줄",
+            "style": "warm acoustic folk",
+            "instrumental": False,
+        },
+        approval_required=False,
+    )
+    await worker.process(job)
+    done = ctx.repo.get(job.id)
+    assert done.state == JobState.WAITING_FOR_GENERATION
+    page = await ctx.runtime.page()
+    assert (
+        await page.get_by_role("textbox", name="Lyrics").input_value()
+        == "첫 줄\n둘째 줄"
+    )
+
+
+async def test_double_process_never_double_clicks(ctx):
+    worker = JobWorker(ctx, create_url=fixture_uri("create_form.html"))
+    job = ctx.job_service.create_job(
+        JobType.GENERATE, {"prompt": "x"}, approval_required=False
+    )
+    await worker.process(job)
+    await worker.process(ctx.repo.get(job.id))  # 재호출 — 핸들러 없음 → 주차
+    page = await ctx.runtime.page()
+    button = page.get_by_role("button", name="Create")
+    assert await button.get_attribute("data-clicks") == "1"

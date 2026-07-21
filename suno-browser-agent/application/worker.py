@@ -6,10 +6,12 @@ USER_ACTION_REQUIRED로 넘긴다(우회 금지, 스펙 §3.2).
 """
 
 import asyncio
+import json
 import logging
 
 from application.app_context import AppContext
 from browser.pages.base_page import goto
+from browser.pages.create_page import CreatePage
 from browser.pages.login_page import probe
 from core.config import SUNO_CREATE_URL
 from core.exceptions import NavigationError, SunoBrowserError
@@ -29,6 +31,9 @@ class JobWorker:
             JobState.QUEUED: self._to_starting,
             JobState.STARTING_BROWSER: self._start_browser,
             JobState.CHECKING_LOGIN: self._check_login,
+            JobState.NAVIGATING: self._navigate,
+            JobState.FILLING_FORM: self._fill_and_gate,
+            JobState.AWAITING_APPROVAL: self._submit_if_approved,
         }
 
     # ── 수명 주기 ────────────────────────────────────────────────
@@ -71,7 +76,10 @@ class JobWorker:
                 handler = self._handlers.get(job.state)
                 if handler is None:
                     return  # 주차 (승인 대기·개입 대기·이후 계획 범위)
+                before = job.state
                 await handler(job)
+                if job.state == before:
+                    return  # 핸들러가 전진하지 못함 = 주차 (승인 대기 등)
         except SunoBrowserError as exc:
             svc.transition(job, JobState.FAILED, error=exc)
         except Exception as exc:  # noqa: BLE001 - 워커는 죽지 않는다
@@ -105,3 +113,52 @@ class JobWorker:
             )
             return
         svc.transition(job, JobState.NAVIGATING, current_step="navigate")
+
+    async def _navigate(self, job: Job) -> None:
+        async with self._ctx.runtime.interaction_lock:
+            page = await self._ctx.runtime.page()
+            await goto(page, self._create_url)
+        self._ctx.job_service.transition(
+            job, JobState.FILLING_FORM, current_step="fill"
+        )
+
+    async def _fill_and_gate(self, job: Job) -> None:
+        svc = self._ctx.job_service
+        request = json.loads(job.request_json)
+        async with self._ctx.runtime.interaction_lock:
+            page = await self._ctx.runtime.page()
+            create = CreatePage(page, self._ctx.catalog)
+            if job.type == JobType.CUSTOM_GENERATE:
+                await create.enable_custom_mode()
+                await create.fill_custom_fields(
+                    request.get("title", ""),
+                    request.get("lyrics", ""),
+                    request.get("style", ""),
+                )
+            else:
+                await create.fill_prompt(request.get("prompt", ""))
+            if request.get("instrumental"):
+                await create.set_instrumental(True)
+        if job.approval_required and job.approved_at is None:
+            svc.transition(job, JobState.AWAITING_APPROVAL, current_step="approval")
+            return
+        await self._do_submit(job)
+
+    async def _submit_if_approved(self, job: Job) -> None:
+        if job.approved_at is None:
+            return  # 주차 — 상태 불변으로 루프 탈출
+        await self._do_submit(job)
+
+    async def _do_submit(self, job: Job) -> None:
+        """Create 1회 클릭 계약 (스펙 §5): SUBMITTING 선커밋 → 가드 → 표시 → 클릭."""
+        svc = self._ctx.job_service
+        svc.transition(job, JobState.SUBMITTING, current_step="submit")
+        svc.ensure_can_submit(job)
+        svc.mark_submit_attempted(job)
+        async with self._ctx.runtime.interaction_lock:
+            page = await self._ctx.runtime.page()
+            create = CreatePage(page, self._ctx.catalog)
+            await create.click_create_once()
+        svc.transition(
+            job, JobState.WAITING_FOR_GENERATION, current_step="generation"
+        )
