@@ -6,7 +6,7 @@ from application.session_service import BrowserSessionService, SessionService
 from browser.locator_catalog import LocatorCatalog
 from browser.runtime import BrowserRuntime
 from core.config import Settings
-from tools import session_tools
+from tools import info_tools, session_tools
 
 
 def build_server(
@@ -17,4 +17,5 @@ def build_server(
         sessions = BrowserSessionService(runtime, LocatorCatalog.default())
     mcp = FastMCP("suno-browser-agent")
     session_tools.register(mcp, sessions)
+    info_tools.register(mcp, sessions)
     return mcp

@@ -8,6 +8,7 @@ import asyncio
 from dataclasses import dataclass
 from typing import Protocol
 
+from browser.capability_detector import detect
 from browser.locator_catalog import LocatorCatalog
 from browser.pages.login_page import probe
 from browser.runtime import BrowserRuntime
@@ -27,6 +28,8 @@ class SessionService(Protocol):
 
     async def open_browser(self) -> SessionStatus: ...
 
+    async def detect_capabilities(self) -> dict: ...
+
 
 class NullSessionService:
     """브라우저 계층 없이 동작하는 기본 구현 (테스트·진단용)."""
@@ -41,6 +44,9 @@ class NullSessionService:
 
     async def open_browser(self) -> SessionStatus:
         return await self.status()
+
+    async def detect_capabilities(self) -> dict:
+        return {"models": [], "modes": [], "options": {}, "catalog_version": None}
 
 
 class BrowserSessionService:
@@ -75,3 +81,8 @@ class BrowserSessionService:
             page = await self._runtime.page()
             await page.goto(self._create_url)
             return await self.status()
+
+    async def detect_capabilities(self) -> dict:
+        await self.open_browser()
+        page = await self._runtime.page()
+        return await detect(page, self._catalog)

@@ -26,6 +26,9 @@
       "instrumental_toggle": [
         {"by": "role", "role": "switch", "name": "Instrumental"}
       ],
+      "model_selector": [
+        {"by": "role", "role": "combobox", "name": "Model"}
+      ],
       "create_button": [
         {"by": "role", "role": "button", "name": "Create"}
       ]
