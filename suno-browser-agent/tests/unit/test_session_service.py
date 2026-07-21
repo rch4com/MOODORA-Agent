@@ -173,3 +173,20 @@ async def test_open_browser_skips_goto_when_job_busy(monkeypatch, tmp_path):
 async def test_open_browser_navigates_when_idle(monkeypatch, tmp_path):
     calls = await _open_with(monkeypatch, SlowRuntime(), None)
     assert calls["goto"] == 1
+
+
+async def test_open_browser_skips_goto_during_user_action(monkeypatch, tmp_path):
+    from application.job_service import JobService
+    from core.types import JobState, JobType
+    from persistence.database import connect
+    from persistence.repositories import JobRepository
+
+    repo = JobRepository(connect(tmp_path / "uar.sqlite3"))
+    svc = JobService(repo, app_version="0.1.0", catalog_version="2026.07.1")
+    job = svc.create_job(JobType.GENERATE, {"prompt": "x"})
+    svc.transition(job, JobState.STARTING_BROWSER)
+    svc.transition(job, JobState.CHECKING_LOGIN)
+    svc.transition(job, JobState.USER_ACTION_REQUIRED, reason="captcha")
+
+    calls = await _open_with(monkeypatch, SlowRuntime(), repo)
+    assert calls["goto"] == 0

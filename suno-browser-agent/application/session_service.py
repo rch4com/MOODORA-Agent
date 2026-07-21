@@ -58,7 +58,7 @@ class BrowserSessionService:
     BUSY_STATES = (
         JobState.FILLING_FORM, JobState.AWAITING_APPROVAL, JobState.SUBMITTING,
         JobState.WAITING_FOR_GENERATION, JobState.RESULT_DETECTED,
-        JobState.DOWNLOADING,
+        JobState.DOWNLOADING, JobState.USER_ACTION_REQUIRED,  # 개입 대기 중에는 CAPTCHA·로그인 화면을 덮지 않는다
     )
 
     def __init__(
