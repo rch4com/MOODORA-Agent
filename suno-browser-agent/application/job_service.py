@@ -70,10 +70,7 @@ class JobService:
         job.user_action_reason = reason if job.requires_user_action else None
         if new_state == JobState.USER_ACTION_REQUIRED:
             job.resume_state = old_state.value
-        elif (
-            old_state == JobState.USER_ACTION_REQUIRED
-            and new_state in RESUMABLE_STATES
-        ):
+        elif old_state == JobState.USER_ACTION_REQUIRED:
             job.resume_state = None
         if error is not None:
             job.error_code = error.code

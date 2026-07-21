@@ -158,3 +158,13 @@ def test_resume_returns_only_to_interruption_point(service, origin):
     loaded = service.repo.get(job.id)
     assert loaded.state == origin
     assert loaded.resume_state is None
+
+
+def test_resume_state_cleared_on_pause_exit(service):
+    job = service.create_job(JobType.GENERATE, {"prompt": "x"})
+    service.transition(job, JobState.STARTING_BROWSER)
+    service.transition(job, JobState.CHECKING_LOGIN)
+    service.transition(job, JobState.USER_ACTION_REQUIRED, reason="captcha")
+    assert service.repo.get(job.id).resume_state == "checking_login"
+    service.transition(job, JobState.PAUSED)
+    assert service.repo.get(job.id).resume_state is None
