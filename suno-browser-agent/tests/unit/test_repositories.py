@@ -117,3 +117,11 @@ def test_connect_adds_resume_state_to_legacy_db(tmp_path):
     cols = {row["name"] for row in conn.execute("PRAGMA table_info(jobs)")}
     assert "resume_state" in cols
     conn.close()
+
+
+def test_list_jobs_oldest_first(repo):
+    first, second = make_job(), make_job()
+    repo.create_with_event(first)
+    repo.create_with_event(second)
+    oldest = repo.list_jobs(state=JobState.DRAFT, oldest_first=True)
+    assert [j.id for j in oldest] == [first.id, second.id]

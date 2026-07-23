@@ -144,3 +144,27 @@ async def test_worker_fails_job_on_unexpected_error(ctx, monkeypatch):
     loaded = ctx.repo.get(job.id)
     assert loaded.state == JobState.FAILED
     assert loaded.error_code == "NAVIGATION"
+
+
+async def test_run_loop_survives_process_level_failure(ctx, monkeypatch):
+    worker = JobWorker(ctx, create_url="about:blank")
+
+    calls = {"n": 0}
+
+    async def exploding_process(job):
+        calls["n"] += 1
+        raise RuntimeError("beyond process guard")
+
+    monkeypatch.setattr(worker, "process", exploding_process)
+    ctx.job_service.create_job(JobType.GENERATE, {"prompt": "x"})
+    worker.ensure_started()
+    worker.wake()
+    for _ in range(50):
+        await asyncio.sleep(0.01)
+        if calls["n"] >= 1:
+            break
+    assert calls["n"] >= 1
+    assert not worker._task.done()  # 워커 태스크 생존
+    worker._task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await worker._task

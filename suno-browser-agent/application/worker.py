@@ -47,15 +47,21 @@ class JobWorker:
 
     async def run(self) -> None:
         while True:
-            job = self._next_job()
-            if job is None:
-                self._wake.clear()
-                await self._wake.wait()
-                continue
-            await self.process(job)
+            try:
+                job = self._next_job()
+                if job is None:
+                    self._wake.clear()
+                    await self._wake.wait()
+                    continue
+                await self.process(job)
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # noqa: BLE001 - 워커 태스크는 죽지 않는다 (최후 방어)
+                logger.exception("worker loop unexpected error")
+                await asyncio.sleep(0.05)
 
     def _next_job(self) -> Job | None:
-        queued = self._ctx.repo.list_jobs(state=JobState.QUEUED, limit=1)
+        queued = self._ctx.repo.list_jobs(state=JobState.QUEUED, limit=1, oldest_first=True)
         if queued:
             return queued[0]
         # resume 등으로 파이프라인 중간 상태에 복귀한 Job — 핸들러가 있는
@@ -64,13 +70,13 @@ class JobWorker:
         for state in self._handlers:
             if state in (JobState.QUEUED, JobState.AWAITING_APPROVAL):
                 continue
-            in_progress = self._ctx.repo.list_jobs(state=state, limit=1)
+            in_progress = self._ctx.repo.list_jobs(state=state, limit=1, oldest_first=True)
             if in_progress:
                 return in_progress[0]
         approved = [
             j
             for j in self._ctx.repo.list_jobs(
-                state=JobState.AWAITING_APPROVAL, limit=20
+                state=JobState.AWAITING_APPROVAL, limit=20, oldest_first=True
             )
             if j.approved_at is not None
         ]

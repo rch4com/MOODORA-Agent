@@ -87,7 +87,7 @@ async def approve_task(job_service: JobService, worker, job_id: str) -> dict:
                 f"{job_id}: 승인 대기 상태가 아님 ({job.state.value})"
             )
         job.approved_at = utcnow()
-        job_service.repo.save(job)
+        job_service.repo.save_with_event(job, "approved", job.state, job.state)
     except SunoBrowserError as exc:
         return fail("suno_approve_task", exc)
     worker.ensure_started()

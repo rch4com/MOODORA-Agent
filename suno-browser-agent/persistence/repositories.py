@@ -70,17 +70,22 @@ class JobRepository:
             raise PersistenceError(f"job save 실패: {e}") from e
 
     def list_jobs(
-        self, state: JobState | None = None, limit: int = 20
+        self,
+        state: JobState | None = None,
+        limit: int = 20,
+        oldest_first: bool = False,
     ) -> list[Job]:
+        order = "ASC, rowid ASC" if oldest_first else "DESC"
         try:
             if state is None:
                 rows = self._conn.execute(
-                    "SELECT * FROM jobs ORDER BY created_at DESC LIMIT ?", (limit,)
+                    f"SELECT * FROM jobs ORDER BY created_at {order} LIMIT ?",
+                    (limit,),
                 ).fetchall()
             else:
                 rows = self._conn.execute(
-                    "SELECT * FROM jobs WHERE state = ? "
-                    "ORDER BY created_at DESC LIMIT ?",
+                    f"SELECT * FROM jobs WHERE state = ? "
+                    f"ORDER BY created_at {order} LIMIT ?",
                     (state.value, limit),
                 ).fetchall()
             return [self._to_job(r) for r in rows]

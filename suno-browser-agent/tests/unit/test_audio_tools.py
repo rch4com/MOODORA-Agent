@@ -111,3 +111,16 @@ async def test_generate_music_envelopes_persistence_failure(tmp_path):
     body = await generate_music(service, settings, _FakeWorker(), prompt="x")
     assert body["success"] is False
     assert body["error"]["code"] == "PERSISTENCE"
+
+
+async def test_approve_records_audit_event(env):
+    service, settings, worker = env
+    job = service.create_job(JobType.GENERATE, {"prompt": "x"})
+    for s in (
+        JobState.STARTING_BROWSER, JobState.CHECKING_LOGIN, JobState.NAVIGATING,
+        JobState.FILLING_FORM, JobState.AWAITING_APPROVAL,
+    ):
+        service.transition(job, s)
+    await approve_task(service, worker, job.id)
+    events = service.repo.events(job.id)
+    assert events[-1]["event_type"] == "approved"
