@@ -47,7 +47,14 @@ def ctx(tmp_path, browser_page, monkeypatch):
     monkeypatch.setattr(worker_module, "probe", fake_probe)
 
     context = AppContext.build(
-        Settings(app_data_dir=tmp_path / "app", output_dir=tmp_path / "out")
+        Settings(
+            app_data_dir=tmp_path / "app",
+            output_dir=tmp_path / "out",
+            # 깨진 다운로드 링크 테스트가 프로덕션 180s 타임아웃을 그대로
+            # 물려받으면 expect_download() 대기가 분 단위로 늘어난다.
+            # conftest의 page 기본 타임아웃(3s)과 맞춰 빠르게 유지한다.
+            download_timeout_seconds=3,
+        )
     )
     monkeypatch.setattr(context, "runtime", _ContractRuntime(browser_page))
     return context

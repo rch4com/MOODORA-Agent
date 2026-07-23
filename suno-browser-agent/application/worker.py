@@ -64,6 +64,13 @@ class JobWorker:
                     await self._wake.wait()
                     continue
                 await self.process(job)
+                if (
+                    not self._poll_pending
+                    and self._ctx.repo.list_jobs(
+                        state=JobState.WAITING_FOR_GENERATION, limit=1
+                    )
+                ):
+                    self._schedule_poll()
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001 - 워커 태스크는 죽지 않는다 (최후 방어)
@@ -263,7 +270,9 @@ class JobWorker:
             feed = FeedPage(page, self._ctx.catalog)
             for index, card_id in enumerate(new_ids, start=1):
                 try:
-                    async with page.expect_download() as download_info:
+                    async with page.expect_download(
+                        timeout=self._ctx.settings.download_timeout_seconds * 1000
+                    ) as download_info:
                         await feed.download_link(card_id).click()
                     download = await download_info.value
                     suffix = Path(download.suggested_filename).suffix or ".mp3"

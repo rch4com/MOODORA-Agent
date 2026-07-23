@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import json
 
 import pytest
 
@@ -250,3 +251,83 @@ async def test_waiting_job_polls_at_interval_not_tight_loop(ctx, monkeypatch):
 
     await asyncio.wait_for(_observe(), timeout=2.0)
     assert 1 <= calls["n"] <= 5  # tight loop라면 수백 회가 된다
+
+
+async def test_second_waiting_job_still_polled_after_first_advances(ctx, monkeypatch):
+    """복수 WAITING Job 폴 체인 단절 회귀: A가 전진해도 B는 계속 폴링받아야 한다."""
+    import application.worker as worker_module
+
+    class _CompleteFeed:
+        def __init__(self, page, catalog):
+            pass
+
+        async def card_ids(self):
+            return ["done-card"]
+
+        async def is_complete(self, card_id):
+            return True
+
+        def download_link(self, card_id):
+            raise AssertionError("download not expected in this test")
+
+    checks = {"n": 0}
+
+    class _NeverReadyFeed:
+        def __init__(self, page, catalog):
+            pass
+
+        async def card_ids(self):
+            checks["n"] += 1
+            return []
+
+        async def is_complete(self, card_id):
+            return False
+
+    worker = JobWorker(ctx, create_url="about:blank", poll_interval=0.02)
+
+    def _park_two_waiting():
+        jobs = []
+        for _ in range(2):
+            j = ctx.job_service.create_job(
+                JobType.GENERATE, {"prompt": "x"}, approval_required=False
+            )
+            for s in (
+                JobState.STARTING_BROWSER, JobState.CHECKING_LOGIN,
+                JobState.NAVIGATING, JobState.FILLING_FORM, JobState.SUBMITTING,
+            ):
+                ctx.job_service.transition(j, s)
+            ctx.job_service.mark_submit_attempted(j)
+            j.baseline_snapshot_json = json.dumps({"card_ids": []})
+            ctx.repo.save(j)
+            ctx.job_service.transition(j, JobState.WAITING_FOR_GENERATION)
+            jobs.append(j)
+        return jobs
+
+    job_a, job_b = _park_two_waiting()
+
+    # A는 완료로, B는 영원히 미완으로 응답하는 피드를 job_id로 분기
+    def _feed_for(page, catalog):
+        # oldest_first라 job_a가 먼저 소비됨; 완료 처리 후엔 job_b만 WAITING 잔존
+        remaining = ctx.repo.list_jobs(
+            state=JobState.WAITING_FOR_GENERATION, limit=5
+        )
+        if any(j.id == job_a.id for j in remaining):
+            return _CompleteFeed(page, catalog)
+        return _NeverReadyFeed(page, catalog)
+
+    monkeypatch.setattr(worker_module, "FeedPage", _feed_for)
+    # download는 완료 경로에서 필요 — _download_results가 job_a를 COMPLETED로.
+    # 그러나 _CompleteFeed는 download_link에서 assert하므로, job_a는
+    # RESULT_DETECTED까지만 가고 DOWNLOADING에서 실패→FAILED가 된다. 목적은
+    # "job_a가 WAITING을 벗어난 뒤 job_b가 계속 폴링받는가"이므로 A의 최종
+    # 상태는 무관하다. checks["n"]가 시간에 따라 증가하면 B가 계속 폴링받는 것.
+    worker.ensure_started()
+    worker.wake()
+    await asyncio.sleep(0.2)
+    before = checks["n"]
+    await asyncio.sleep(0.1)
+    after = checks["n"]
+    worker._task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await worker._task
+    assert after > before  # B가 재장전된 폴로 계속 검사받음
