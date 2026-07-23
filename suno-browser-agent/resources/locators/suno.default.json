@@ -32,6 +32,11 @@
       "create_button": [
         {"by": "role", "role": "button", "name": "Create"}
       ]
+    },
+    "feed": {
+      "song_cards": [
+        {"by": "css", "value": "article[data-song-id]"}
+      ]
     }
   }
 }
