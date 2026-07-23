@@ -240,10 +240,13 @@ async def test_waiting_job_polls_at_interval_not_tight_loop(ctx, monkeypatch):
     ctx.job_service.mark_submit_attempted(job)
     ctx.job_service.transition(job, JobState.WAITING_FOR_GENERATION)
 
-    worker.ensure_started()
-    worker.wake()
-    await asyncio.sleep(0.12)  # 폴 간격(0.05s)의 약 2배
-    worker._task.cancel()
-    with contextlib.suppress(asyncio.CancelledError):
-        await worker._task
+    async def _observe() -> None:
+        worker.ensure_started()
+        worker.wake()
+        await asyncio.sleep(0.12)  # 폴 간격(0.05s)의 약 2배
+        worker._task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await worker._task
+
+    await asyncio.wait_for(_observe(), timeout=2.0)
     assert 1 <= calls["n"] <= 5  # tight loop라면 수백 회가 된다
