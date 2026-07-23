@@ -54,6 +54,22 @@ async def test_cancel_unsubmitted(service):
     assert service.repo.get(job.id).state == JobState.CANCELLED
 
 
+def test_job_summary_includes_result_when_present(service):
+    import json as _json
+
+    job = service.create_job(JobType.GENERATE, {"prompt": "x"})
+    job.result_json = _json.dumps({"output_dir": "/x", "downloaded": 2})
+    service.repo.save(job)
+    summary = job_summary(service.repo.get(job.id))
+    assert summary["result"] == {"output_dir": "/x", "downloaded": 2}
+
+
+def test_job_summary_result_none_when_absent(service):
+    job = service.create_job(JobType.GENERATE, {"prompt": "x"})
+    summary = job_summary(job)
+    assert summary["result"] is None
+
+
 async def test_cancel_completed_fails(service):
     job = service.create_job(JobType.GENERATE, {"prompt": "x"})
     for s in (

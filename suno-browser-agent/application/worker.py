@@ -279,6 +279,7 @@ class JobWorker:
                     target = out_dir / f"result-{index:02d}{suffix}"
                     await download.save_as(target)
                     if target.stat().st_size <= 0:
+                        target.unlink(missing_ok=True)
                         raise DownloadError(f"{card_id}: 빈 파일")
                     downloads.append({
                         "suno_id": card_id,

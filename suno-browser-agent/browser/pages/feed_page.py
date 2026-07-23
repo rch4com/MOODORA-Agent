@@ -31,8 +31,8 @@ class FeedPage:
         return self._page.locator(f'article[data-song-id="{card_id}"]')
 
     async def is_complete(self, card_id: str) -> bool:
-        link = self._card(card_id).get_by_role("link", name="Download")
+        link = self._card(card_id).get_by_role("link", name="Download", exact=True)
         return await link.count() > 0
 
     def download_link(self, card_id: str) -> Locator:
-        return self._card(card_id).get_by_role("link", name="Download")
+        return self._card(card_id).get_by_role("link", name="Download", exact=True)

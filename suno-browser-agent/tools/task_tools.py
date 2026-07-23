@@ -38,6 +38,7 @@ def job_summary(job: Job) -> dict:
         "updated_at": job.updated_at,
         "started_at": job.started_at,
         "completed_at": job.completed_at,
+        "result": json.loads(job.result_json) if job.result_json else None,
     }
 
 

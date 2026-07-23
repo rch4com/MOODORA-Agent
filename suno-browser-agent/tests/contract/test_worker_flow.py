@@ -212,9 +212,8 @@ async def test_partial_download_completes_with_warnings(ctx, browser_page, tmp_p
     assert result["completed_with_warnings"] is True
     assert result["downloaded"] == 1  # new-1만 성공
     # 실패 기록은 manifest에 저장됨
-    out_dir = done.result_json.split('"output_dir": "')[1].split('"')[0]
-    import json as json_module
-    manifest = json_module.loads((Path(out_dir) / "manifest.json").read_text(encoding="utf-8"))
+    out_dir = result["output_dir"]
+    manifest = json.loads((Path(out_dir) / "manifest.json").read_text(encoding="utf-8"))
     assert len(manifest.get("warnings", [])) > 0  # new-2 실패 기록
 
 
