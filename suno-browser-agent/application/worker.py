@@ -9,14 +9,16 @@ import asyncio
 import json
 import logging
 from datetime import datetime, timezone
+from pathlib import Path
 
 from application.app_context import AppContext
+from application.manifest import sha256_of, write_outputs
 from browser.pages.base_page import goto
 from browser.pages.create_page import CreatePage
 from browser.pages.feed_page import FeedPage
 from browser.pages.login_page import probe
 from core.config import SUNO_CREATE_URL
-from core.exceptions import GenerationTimeoutError, NavigationError, SunoBrowserError
+from core.exceptions import DownloadError, GenerationTimeoutError, NavigationError, SunoBrowserError
 from core.types import JobState, JobType
 from persistence.models import Job
 
@@ -40,6 +42,8 @@ class JobWorker:
             JobState.FILLING_FORM: self._fill_and_gate,
             JobState.AWAITING_APPROVAL: self._submit_if_approved,
             JobState.WAITING_FOR_GENERATION: self._watch_results,
+            JobState.RESULT_DETECTED: self._to_downloading,
+            JobState.DOWNLOADING: self._download_results,
         }
 
     # ── 수명 주기 ────────────────────────────────────────────────
@@ -238,3 +242,53 @@ class JobWorker:
             self.wake()
 
         asyncio.get_running_loop().call_later(self._poll_interval, _fire)
+
+    async def _to_downloading(self, job: Job) -> None:
+        self._ctx.job_service.transition(
+            job, JobState.DOWNLOADING, current_step="download"
+        )
+
+    async def _download_results(self, job: Job) -> None:
+        svc = self._ctx.job_service
+        new_ids = json.loads(job.result_json or "{}").get("new_card_ids", [])
+        out_dir = (
+            self._ctx.settings.output_dir
+            / f"{job.created_at[:10]}_{job.id}"
+        )
+        out_dir.mkdir(parents=True, exist_ok=True)
+        downloads: list[dict] = []
+        warnings: list[str] = []
+        async with self._ctx.runtime.interaction_lock:
+            page = await self._ctx.runtime.page()
+            feed = FeedPage(page, self._ctx.catalog)
+            for index, card_id in enumerate(new_ids, start=1):
+                try:
+                    async with page.expect_download() as download_info:
+                        await feed.download_link(card_id).click()
+                    download = await download_info.value
+                    suffix = Path(download.suggested_filename).suffix or ".mp3"
+                    target = out_dir / f"result-{index:02d}{suffix}"
+                    await download.save_as(target)
+                    if target.stat().st_size <= 0:
+                        raise DownloadError(f"{card_id}: 빈 파일")
+                    downloads.append({
+                        "suno_id": card_id,
+                        "file": target.name,
+                        "size": target.stat().st_size,
+                        "sha256": sha256_of(target),
+                    })
+                except Exception as exc:  # noqa: BLE001 - 항목별 격리
+                    logger.exception("download failed card=%s", card_id)
+                    warnings.append(f"{card_id}: {type(exc).__name__}")
+        if not downloads:
+            raise DownloadError(f"{job.id}: 다운로드 성공 0건")
+        write_outputs(out_dir, job, downloads, warnings)
+        result = {
+            "new_card_ids": new_ids,
+            "output_dir": str(out_dir),
+            "downloaded": len(downloads),
+        }
+        if warnings:
+            result["completed_with_warnings"] = True
+        job.result_json = json.dumps(result, ensure_ascii=False)
+        svc.transition(job, JobState.COMPLETED, current_step="done")

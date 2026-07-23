@@ -134,10 +134,44 @@ async def test_baseline_and_confirm_with_new_cards(ctx, browser_page):
     assert watched.submit_confirmed is True  # 신규 카드 확인 → 제출 확정
     assert watched.state == JobState.WAITING_FOR_GENERATION  # 아직 Generating
 
-    # 완료 화면으로 전환 후 재감시 → RESULT_DETECTED
+    # 완료 화면으로 전환 후 재감시 → RESULT_DETECTED → 다운로드 → COMPLETED
     page = await ctx.runtime.page()
     await page.goto(fixture_uri("feed_complete.html"))
     await worker.process(ctx.repo.get(job.id))
     detected = ctx.repo.get(job.id)
-    assert detected.state == JobState.RESULT_DETECTED
-    assert json.loads(detected.result_json)["new_card_ids"] == ["new-1", "new-2"]
+    assert detected.state == JobState.COMPLETED
+    result = json.loads(detected.result_json)
+    assert result["new_card_ids"] == ["new-1", "new-2"]
+
+
+async def test_full_pipeline_downloads_and_completes(ctx, browser_page, tmp_path):
+    worker = JobWorker(ctx, create_url=fixture_uri("feed_complete.html"))
+    job = ctx.job_service.create_job(
+        JobType.GENERATE, {"prompt": "x"}, approval_required=False
+    )
+    for s in (
+        JobState.STARTING_BROWSER, JobState.CHECKING_LOGIN, JobState.NAVIGATING,
+        JobState.FILLING_FORM, JobState.SUBMITTING,
+    ):
+        ctx.job_service.transition(job, s)
+    ctx.job_service.mark_submit_attempted(job)
+    job = ctx.repo.get(job.id)
+    job.baseline_snapshot_json = json.dumps({"card_ids": ["old-1"]})
+    ctx.repo.save(job)
+    ctx.job_service.transition(job, JobState.WAITING_FOR_GENERATION)
+
+    # Navigate to feed_complete.html before processing
+    page = await ctx.runtime.page()
+    await page.goto(fixture_uri("feed_complete.html"))
+
+    await worker.process(ctx.repo.get(job.id))  # 감시 → RESULT_DETECTED → 다운로드 → COMPLETED
+    done = ctx.repo.get(job.id)
+    assert done.state == JobState.COMPLETED
+    assert done.submit_confirmed is True
+    result = json.loads(done.result_json)
+    assert result["new_card_ids"] == ["new-1", "new-2"]
+    out_dirs = list(ctx.settings.output_dir.iterdir())
+    assert len(out_dirs) == 1
+    files = {p.name for p in out_dirs[0].iterdir()}
+    assert "manifest.json" in files and "request.json" in files
+    assert sum(1 for f in files if f.startswith("result-")) == 2
