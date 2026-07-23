@@ -209,3 +209,41 @@ async def test_watch_schedules_poll_and_times_out(ctx, monkeypatch):
     failed = ctx.repo.get(job.id)
     assert failed.state == JobState.FAILED
     assert failed.error_code == "GENERATION_TIMEOUT"
+
+
+async def test_waiting_job_polls_at_interval_not_tight_loop(ctx, monkeypatch):
+    import application.worker as worker_module
+
+    calls = {"n": 0}
+
+    class _CountingFeed:
+        def __init__(self, page, catalog):
+            pass
+
+        async def card_ids(self):
+            calls["n"] += 1
+            return []
+
+        async def is_complete(self, card_id):
+            return False
+
+    monkeypatch.setattr(worker_module, "FeedPage", _CountingFeed)
+    worker = JobWorker(ctx, create_url="about:blank", poll_interval=0.05)
+    job = ctx.job_service.create_job(
+        JobType.GENERATE, {"prompt": "x"}, approval_required=False
+    )
+    for s in (
+        JobState.STARTING_BROWSER, JobState.CHECKING_LOGIN, JobState.NAVIGATING,
+        JobState.FILLING_FORM, JobState.SUBMITTING,
+    ):
+        ctx.job_service.transition(job, s)
+    ctx.job_service.mark_submit_attempted(job)
+    ctx.job_service.transition(job, JobState.WAITING_FOR_GENERATION)
+
+    worker.ensure_started()
+    worker.wake()
+    await asyncio.sleep(0.12)  # 폴 간격(0.05s)의 약 2배
+    worker._task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await worker._task
+    assert 1 <= calls["n"] <= 5  # tight loop라면 수백 회가 된다

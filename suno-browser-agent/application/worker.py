@@ -28,6 +28,8 @@ class JobWorker:
         self._ctx = ctx
         self._create_url = create_url
         self._poll_interval = poll_interval
+        self._poll_pending = False
+        self._poll_due = True  # 초기 체크 허용
         self._wake = asyncio.Event()
         self._task: asyncio.Task | None = None
         self._handlers = {
@@ -74,8 +76,15 @@ class JobWorker:
         for state in self._handlers:
             if state in (JobState.QUEUED, JobState.AWAITING_APPROVAL):
                 continue
+            if (
+                state == JobState.WAITING_FOR_GENERATION
+                and not self._poll_due
+            ):
+                continue  # 감시는 예약된 폴에서만 — tight loop 방지
             in_progress = self._ctx.repo.list_jobs(state=state, limit=1, oldest_first=True)
             if in_progress:
+                if state == JobState.WAITING_FOR_GENERATION:
+                    self._poll_due = False
                 return in_progress[0]
         approved = [
             j
@@ -219,4 +228,13 @@ class JobWorker:
         return elapsed > self._ctx.settings.generation_timeout_seconds
 
     def _schedule_poll(self) -> None:
-        asyncio.get_running_loop().call_later(self._poll_interval, self.wake)
+        if self._poll_pending:
+            return
+        self._poll_pending = True
+
+        def _fire() -> None:
+            self._poll_pending = False
+            self._poll_due = True
+            self.wake()
+
+        asyncio.get_running_loop().call_later(self._poll_interval, _fire)
