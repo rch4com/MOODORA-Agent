@@ -12,6 +12,7 @@ import logging
 from application.app_context import AppContext
 from browser.pages.base_page import goto
 from browser.pages.create_page import CreatePage
+from browser.pages.feed_page import FeedPage
 from browser.pages.login_page import probe
 from core.config import SUNO_CREATE_URL
 from core.exceptions import NavigationError, SunoBrowserError
@@ -34,6 +35,7 @@ class JobWorker:
             JobState.NAVIGATING: self._navigate,
             JobState.FILLING_FORM: self._fill_and_gate,
             JobState.AWAITING_APPROVAL: self._submit_if_approved,
+            JobState.WAITING_FOR_GENERATION: self._watch_results,
         }
 
     # ── 수명 주기 ────────────────────────────────────────────────
@@ -167,6 +169,10 @@ class JobWorker:
     async def _do_submit(self, job: Job) -> None:
         """Create 1회 클릭 계약 (스펙 §5): SUBMITTING 선커밋 → 가드 → 표시 → 클릭."""
         svc = self._ctx.job_service
+        async with self._ctx.runtime.interaction_lock:
+            page = await self._ctx.runtime.page()
+            baseline = await FeedPage(page, self._ctx.catalog).card_ids()
+        job.baseline_snapshot_json = json.dumps({"card_ids": baseline})
         svc.transition(job, JobState.SUBMITTING, current_step="submit")
         svc.ensure_can_submit(job)
         svc.mark_submit_attempted(job)
@@ -176,4 +182,24 @@ class JobWorker:
             await create.click_create_once()
         svc.transition(
             job, JobState.WAITING_FOR_GENERATION, current_step="generation"
+        )
+
+    async def _watch_results(self, job: Job) -> None:
+        svc = self._ctx.job_service
+        baseline = set(
+            json.loads(job.baseline_snapshot_json or "{}").get("card_ids", [])
+        )
+        async with self._ctx.runtime.interaction_lock:
+            page = await self._ctx.runtime.page()
+            feed = FeedPage(page, self._ctx.catalog)
+            current = await feed.card_ids()
+            new_ids = [i for i in current if i not in baseline]
+            complete = [i for i in new_ids if await feed.is_complete(i)]
+        if new_ids and not job.submit_confirmed:
+            svc.confirm_submit(job)
+        if not new_ids or len(complete) < len(new_ids):
+            return  # 아직 — 상태 불변 주차 (재시도 타이머는 Task 5)
+        job.result_json = json.dumps({"new_card_ids": new_ids})
+        svc.transition(
+            job, JobState.RESULT_DETECTED, current_step="result_detected"
         )

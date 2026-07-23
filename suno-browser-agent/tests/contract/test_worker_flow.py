@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from application.app_context import AppContext
@@ -107,3 +109,35 @@ async def test_double_process_never_double_clicks(ctx):
     page = await ctx.runtime.page()
     button = page.get_by_role("button", name="Create")
     assert await button.get_attribute("data-clicks") == "1"
+
+
+async def test_baseline_and_confirm_with_new_cards(ctx, browser_page):
+    worker = JobWorker(ctx, create_url=fixture_uri("feed_generating.html"))
+    job = ctx.job_service.create_job(
+        JobType.GENERATE, {"prompt": "x"}, approval_required=False
+    )
+    # 기준점 조작: 클릭 전 화면에는 old-1만 있었다고 가정하기 위해
+    # feed_generating.html에는 old-1/new-1/new-2가 이미 있으므로,
+    # 워커가 캡처한 기준점은 3개 전부가 된다 → 신규 없음 → WAITING 주차 유지.
+    await worker.process(job)
+    parked = ctx.repo.get(job.id)
+    assert parked.state == JobState.WAITING_FOR_GENERATION
+    assert parked.submit_confirmed is False
+    baseline = json.loads(parked.baseline_snapshot_json)
+    assert baseline["card_ids"] == ["old-1", "new-1", "new-2"]
+
+    # 기준점을 old-1만으로 교체(클릭 후 new-1/new-2가 나타난 상황 모사)
+    parked.baseline_snapshot_json = json.dumps({"card_ids": ["old-1"]})
+    ctx.repo.save(parked)
+    await worker.process(ctx.repo.get(job.id))
+    watched = ctx.repo.get(job.id)
+    assert watched.submit_confirmed is True  # 신규 카드 확인 → 제출 확정
+    assert watched.state == JobState.WAITING_FOR_GENERATION  # 아직 Generating
+
+    # 완료 화면으로 전환 후 재감시 → RESULT_DETECTED
+    page = await ctx.runtime.page()
+    await page.goto(fixture_uri("feed_complete.html"))
+    await worker.process(ctx.repo.get(job.id))
+    detected = ctx.repo.get(job.id)
+    assert detected.state == JobState.RESULT_DETECTED
+    assert json.loads(detected.result_json)["new_card_ids"] == ["new-1", "new-2"]
