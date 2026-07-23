@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -175,3 +176,62 @@ async def test_full_pipeline_downloads_and_completes(ctx, browser_page, tmp_path
     files = {p.name for p in out_dirs[0].iterdir()}
     assert "manifest.json" in files and "request.json" in files
     assert sum(1 for f in files if f.startswith("result-")) == 2
+
+
+async def test_partial_download_completes_with_warnings(ctx, browser_page, tmp_path):
+    """항목별 격리: new-1 성공, new-2 실패 → completed_with_warnings"""
+    worker = JobWorker(ctx, create_url=fixture_uri("feed_partial.html"))
+    job = ctx.job_service.create_job(
+        JobType.GENERATE, {"prompt": "x"}, approval_required=False
+    )
+    for s in (
+        JobState.STARTING_BROWSER, JobState.CHECKING_LOGIN, JobState.NAVIGATING,
+        JobState.FILLING_FORM, JobState.SUBMITTING,
+    ):
+        ctx.job_service.transition(job, s)
+    ctx.job_service.mark_submit_attempted(job)
+    job = ctx.repo.get(job.id)
+    job.baseline_snapshot_json = json.dumps({"card_ids": ["old-1"]})
+    ctx.repo.save(job)
+    ctx.job_service.transition(job, JobState.WAITING_FOR_GENERATION)
+
+    page = await ctx.runtime.page()
+    await page.goto(fixture_uri("feed_partial.html"))
+
+    await worker.process(ctx.repo.get(job.id))
+    done = ctx.repo.get(job.id)
+    assert done.state == JobState.COMPLETED
+    result = json.loads(done.result_json)
+    assert result["completed_with_warnings"] is True
+    assert result["downloaded"] == 1  # new-1만 성공
+    # 실패 기록은 manifest에 저장됨
+    out_dir = done.result_json.split('"output_dir": "')[1].split('"')[0]
+    import json as json_module
+    manifest = json_module.loads((Path(out_dir) / "manifest.json").read_text(encoding="utf-8"))
+    assert len(manifest.get("warnings", [])) > 0  # new-2 실패 기록
+
+
+async def test_all_downloads_fail_marks_job_failed(ctx, browser_page):
+    """성공 0건: 모두 실패 → DownloadError → FAILED"""
+    worker = JobWorker(ctx, create_url=fixture_uri("feed_all_broken.html"))
+    job = ctx.job_service.create_job(
+        JobType.GENERATE, {"prompt": "x"}, approval_required=False
+    )
+    for s in (
+        JobState.STARTING_BROWSER, JobState.CHECKING_LOGIN, JobState.NAVIGATING,
+        JobState.FILLING_FORM, JobState.SUBMITTING,
+    ):
+        ctx.job_service.transition(job, s)
+    ctx.job_service.mark_submit_attempted(job)
+    job = ctx.repo.get(job.id)
+    job.baseline_snapshot_json = json.dumps({"card_ids": ["old-1"]})
+    ctx.repo.save(job)
+    ctx.job_service.transition(job, JobState.WAITING_FOR_GENERATION)
+
+    page = await ctx.runtime.page()
+    await page.goto(fixture_uri("feed_all_broken.html"))
+
+    await worker.process(ctx.repo.get(job.id))
+    failed = ctx.repo.get(job.id)
+    assert failed.state == JobState.FAILED
+    assert failed.error_code == "DOWNLOAD"
