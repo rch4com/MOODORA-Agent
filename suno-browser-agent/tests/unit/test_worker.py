@@ -168,3 +168,44 @@ async def test_run_loop_survives_process_level_failure(ctx, monkeypatch):
     worker._task.cancel()
     with contextlib.suppress(asyncio.CancelledError):
         await worker._task
+
+
+async def test_watch_schedules_poll_and_times_out(ctx, monkeypatch):
+    import application.worker as worker_module
+
+    class _EmptyFeed:
+        def __init__(self, page, catalog):
+            pass
+
+        async def card_ids(self):
+            return []
+
+        async def is_complete(self, card_id):
+            return False
+
+    monkeypatch.setattr(worker_module, "FeedPage", _EmptyFeed)
+    worker = JobWorker(ctx, create_url="about:blank", poll_interval=0.01)
+    job = ctx.job_service.create_job(
+        JobType.GENERATE, {"prompt": "x"}, approval_required=False
+    )
+    for s in (
+        JobState.STARTING_BROWSER, JobState.CHECKING_LOGIN, JobState.NAVIGATING,
+        JobState.FILLING_FORM, JobState.SUBMITTING,
+    ):
+        ctx.job_service.transition(job, s)
+    ctx.job_service.mark_submit_attempted(job)
+    ctx.job_service.transition(job, JobState.WAITING_FOR_GENERATION)
+
+    # 1) 마감 전: 주차 + 폴 예약 (상태 유지)
+    await worker.process(ctx.repo.get(job.id))
+    assert ctx.repo.get(job.id).state == JobState.WAITING_FOR_GENERATION
+
+    # 2) 마감 후: GenerationTimeoutError → FAILED
+    past = "2000-01-01T00:00:00+00:00"
+    stale = ctx.repo.get(job.id)
+    stale.submit_attempted_at = past
+    ctx.repo.save(stale)
+    await worker.process(ctx.repo.get(job.id))
+    failed = ctx.repo.get(job.id)
+    assert failed.state == JobState.FAILED
+    assert failed.error_code == "GENERATION_TIMEOUT"

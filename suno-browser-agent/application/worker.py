@@ -8,6 +8,7 @@ USER_ACTION_REQUIRED로 넘긴다(우회 금지, 스펙 §3.2).
 import asyncio
 import json
 import logging
+from datetime import datetime, timezone
 
 from application.app_context import AppContext
 from browser.pages.base_page import goto
@@ -15,7 +16,7 @@ from browser.pages.create_page import CreatePage
 from browser.pages.feed_page import FeedPage
 from browser.pages.login_page import probe
 from core.config import SUNO_CREATE_URL
-from core.exceptions import NavigationError, SunoBrowserError
+from core.exceptions import GenerationTimeoutError, NavigationError, SunoBrowserError
 from core.types import JobState, JobType
 from persistence.models import Job
 
@@ -23,9 +24,10 @@ logger = logging.getLogger(__name__)
 
 
 class JobWorker:
-    def __init__(self, ctx: AppContext, create_url: str = SUNO_CREATE_URL):
+    def __init__(self, ctx: AppContext, create_url: str = SUNO_CREATE_URL, poll_interval: float = 5.0):
         self._ctx = ctx
         self._create_url = create_url
+        self._poll_interval = poll_interval
         self._wake = asyncio.Event()
         self._task: asyncio.Task | None = None
         self._handlers = {
@@ -198,8 +200,23 @@ class JobWorker:
         if new_ids and not job.submit_confirmed:
             svc.confirm_submit(job)
         if not new_ids or len(complete) < len(new_ids):
-            return  # 아직 — 상태 불변 주차 (재시도 타이머는 Task 5)
+            if self._deadline_passed(job):
+                raise GenerationTimeoutError(
+                    f"{job.id}: 생성 대기 시간 초과"
+                )
+            self._schedule_poll()
+            return  # 아직 — 상태 불변 주차
         job.result_json = json.dumps({"new_card_ids": new_ids})
         svc.transition(
             job, JobState.RESULT_DETECTED, current_step="result_detected"
         )
+
+    def _deadline_passed(self, job: Job) -> bool:
+        if job.submit_attempted_at is None:
+            return False
+        attempted = datetime.fromisoformat(job.submit_attempted_at)
+        elapsed = (datetime.now(timezone.utc) - attempted).total_seconds()
+        return elapsed > self._ctx.settings.generation_timeout_seconds
+
+    def _schedule_poll(self) -> None:
+        asyncio.get_running_loop().call_later(self._poll_interval, self.wake)
