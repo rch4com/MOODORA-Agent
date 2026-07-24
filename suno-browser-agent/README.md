@@ -22,3 +22,5 @@
   패키지 구성으로, site-packages 최상위 이름 충돌을 피하려면 재구성 필요.
 - ProfileLock을 열린 핸들 기반 OS 파일 잠금으로 강화 (stale 동시 회수 잔여 창 봉쇄).
 - CI 전역 타임아웃(pytest-timeout) 도입 검토.
+- 실패 진단 아티팩트(스크린샷·diagnostic_id) — 현재 diagnostic_screenshot_on_failure
+  플래그만 존재, 소비자 미구현. 2차 요구사항 §21.3·§30 품질 항목의 잔여 공백.
