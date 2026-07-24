@@ -51,8 +51,11 @@ def main(argv: list[str] | None = None) -> int:
 
         async def _open_and_wait() -> None:
             await ctx.sessions.open_browser()
-            input("브라우저를 닫으려면 Enter를 누르세요...")
-            await ctx.runtime.stop()
+            try:
+                input("브라우저를 닫으려면 Enter를 누르세요...")
+            finally:
+                # Ctrl+C·EOF 등 대기 중 예외에도 브라우저·프로필 락을 정리한다.
+                await ctx.runtime.stop()
 
         # 단일 이벤트 루프에서 열기·대기·닫기를 모두 수행한다 — BrowserRuntime의
         # asyncio.Lock은 최초 사용 루프에 귀속되므로, asyncio.run()을 두 번
