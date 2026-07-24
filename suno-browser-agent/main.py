@@ -38,9 +38,7 @@ def main(argv: list[str] | None = None) -> int:
 
         settings = Settings.default()
         setup_logging(settings.log_dir)
-        ctx = __import__("application.app_context", fromlist=["AppContext"]).AppContext.build(settings)
-        ctx.recovery.recover()
-        build_server(settings).run()  # stdio; stdout은 MCP 프로토콜 전용
+        build_server(settings).run()  # stdio; stdout은 MCP 프로토콜 전용 (복구는 조립 내부에서 수행)
         return 0
 
     if args.command == "browser" and args.action == "open":
@@ -50,7 +48,16 @@ def main(argv: list[str] | None = None) -> int:
 
         settings = Settings.default()
         ctx = AppContext.build(settings)
-        asyncio.run(ctx.sessions.open_browser())
+
+        async def _open_and_wait() -> None:
+            await ctx.sessions.open_browser()
+            input("브라우저를 닫으려면 Enter를 누르세요...")
+            await ctx.runtime.stop()
+
+        # 단일 이벤트 루프에서 열기·대기·닫기를 모두 수행한다 — BrowserRuntime의
+        # asyncio.Lock은 최초 사용 루프에 귀속되므로, asyncio.run()을 두 번
+        # 호출하면 stop()에서 "다른 이벤트 루프에 귀속됨" 오류가 난다.
+        asyncio.run(_open_and_wait())
         return 0
 
     if args.command == "profile" and args.action == "reset":

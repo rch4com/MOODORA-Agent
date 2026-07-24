@@ -97,6 +97,22 @@ async def test_resume_wrong_state_fails(env):
     assert body["success"] is False
 
 
+async def test_resume_rejects_submit_unknown(env):
+    service, settings, worker = env
+    job = service.create_job(JobType.GENERATE, {"prompt": "x"})
+    for s in (
+        JobState.STARTING_BROWSER, JobState.CHECKING_LOGIN, JobState.NAVIGATING,
+        JobState.FILLING_FORM, JobState.SUBMITTING,
+    ):
+        service.transition(job, s)
+    # 복구 경로 모사: SUBMITTING → USER_ACTION_REQUIRED(submit_unknown)
+    service.transition(job, JobState.USER_ACTION_REQUIRED, reason="submit_unknown")
+    assert service.repo.get(job.id).resume_state == "submitting"
+    body = await resume_task(service, worker, job.id)
+    assert body["success"] is False
+    assert service.repo.get(job.id).state == JobState.USER_ACTION_REQUIRED
+
+
 async def test_generate_music_envelopes_persistence_failure(tmp_path):
     from core.config import Settings
     from persistence.database import connect

@@ -102,6 +102,12 @@ async def resume_task(job_service: JobService, worker, job_id: str) -> dict:
             raise InvalidStateTransitionError(
                 f"{job_id}: 사용자 개입 대기 상태가 아님 ({job.state.value})"
             )
+        if job.resume_state == JobState.SUBMITTING.value:
+            raise InvalidStateTransitionError(
+                f"{job_id}: 제출 여부가 불확실한 작업은 재개할 수 없음 — "
+                f"브라우저에서 결과를 확인 후 suno_cancel_task로 로컬 추적을 "
+                f"중단하거나 새 작업을 생성하세요"
+            )
         job_service.transition(job, JobState(job.resume_state))
     except SunoBrowserError as exc:
         return fail("suno_resume_task", exc)

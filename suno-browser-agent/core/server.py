@@ -20,6 +20,7 @@ def build_server(
     from application.worker import JobWorker
 
     ctx = AppContext.build(settings)
+    ctx.recovery.recover()
     worker = JobWorker(ctx, notifier=ctx.notifier)
     session_tools.register(mcp, ctx.sessions)
     info_tools.register(mcp, ctx.sessions)
