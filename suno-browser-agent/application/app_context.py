@@ -7,6 +7,7 @@ SQLite 커넥션은 프로세스에 1개다 — job_events의 MAX+1 시퀀스 �
 from dataclasses import dataclass
 
 from application.job_service import JobService
+from application.recovery_service import RecoveryService
 from application.session_service import BrowserSessionService
 from browser.locator_catalog import LocatorCatalog
 from browser.runtime import BrowserRuntime
@@ -24,6 +25,7 @@ class AppContext:
     repo: JobRepository
     job_service: JobService
     sessions: BrowserSessionService
+    recovery: RecoveryService
 
     @classmethod
     def build(cls, settings: Settings) -> "AppContext":
@@ -34,6 +36,7 @@ class AppContext:
             repo, app_version=__version__, catalog_version=catalog.version
         )
         sessions = BrowserSessionService(runtime, catalog, repo=repo)
+        recovery = RecoveryService(repo, job_service)
         return cls(
             settings=settings,
             runtime=runtime,
@@ -41,4 +44,5 @@ class AppContext:
             repo=repo,
             job_service=job_service,
             sessions=sessions,
+            recovery=recovery,
         )
