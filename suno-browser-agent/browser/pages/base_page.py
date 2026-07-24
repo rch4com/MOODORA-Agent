@@ -15,7 +15,7 @@ from core.exceptions import (
     LocatorNotFoundError,
     NavigationError,
 )
-from core.security import mask_url
+from core.security import mask_text, mask_url
 
 logger = logging.getLogger(__name__)
 
@@ -77,10 +77,13 @@ async def exists(
 async def goto(page: Page, url: str) -> None:
     """page.goto의 Playwright 원시 예외를 NavigationError로 래핑한다.
 
-    메시지에는 마스킹된 URL만 담는다 — Envelope·로그로 나가는 경로에서
-    쿼리·자격증명이 노출되지 않도록 하는 경계 지점이다(스펙 §7·§11).
+    원인 예외 메시지에도 원본 URL이 들어갈 수 있으므로, 마스킹된 메시지의
+    새 예외를 __cause__로 연결해 diagnostics 저장 시에도 누출되지 않게 한다.
     """
+    masked = mask_url(url)
     try:
         await page.goto(url)
     except PlaywrightError as e:
-        raise NavigationError(f"페이지 이동 실패: {mask_url(url)}") from e
+        raise NavigationError(f"페이지 이동 실패: {masked}") from NavigationError(
+            f"원인: {mask_text(str(e))}"
+        )

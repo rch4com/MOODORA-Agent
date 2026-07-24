@@ -30,3 +30,16 @@ async def test_complete_fixture_all_downloadable(browser_page, catalog):
     feed = FeedPage(browser_page, catalog)
     assert await feed.is_complete("new-1") is True
     assert await feed.is_complete("new-2") is True
+
+
+async def test_card_id_with_quote_does_not_break_selector(browser_page, catalog):
+    html = (
+        '<!DOCTYPE html><html><body><section>'
+        '<article data-song-id=\'a"b\'><a download="x" '
+        'href="data:audio/mpeg;base64,SUQzBAA=">Download</a></article>'
+        '</section></body></html>'
+    )
+    await browser_page.set_content(html)
+    feed = FeedPage(browser_page, catalog)
+    assert 'a"b' in await feed.card_ids()
+    assert await feed.is_complete('a"b') is True
