@@ -13,6 +13,8 @@ from browser.locator_catalog import LocatorCatalog
 from browser.runtime import BrowserRuntime
 from core import __version__
 from core.config import Settings
+from notifications import build_notifier
+from notifications.base import Notifier
 from persistence.database import connect
 from persistence.repositories import JobRepository
 
@@ -26,6 +28,7 @@ class AppContext:
     job_service: JobService
     sessions: BrowserSessionService
     recovery: RecoveryService
+    notifier: Notifier
 
     @classmethod
     def build(cls, settings: Settings) -> "AppContext":
@@ -37,6 +40,7 @@ class AppContext:
         )
         sessions = BrowserSessionService(runtime, catalog, repo=repo)
         recovery = RecoveryService(repo, job_service)
+        notifier = build_notifier()
         return cls(
             settings=settings,
             runtime=runtime,
@@ -45,4 +49,5 @@ class AppContext:
             job_service=job_service,
             sessions=sessions,
             recovery=recovery,
+            notifier=notifier,
         )

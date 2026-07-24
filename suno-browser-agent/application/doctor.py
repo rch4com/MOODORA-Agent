@@ -51,10 +51,26 @@ def _check_catalog() -> CheckResult:
         return CheckResult("locator_catalog", False, str(e))
 
 
+def _check_playwright() -> CheckResult:
+    try:
+        from playwright.sync_api import sync_playwright
+
+        with sync_playwright() as pw:
+            path = pw.chromium.executable_path
+        from pathlib import Path
+
+        ok = Path(path).exists()
+        return CheckResult("playwright_browser", ok, path if ok else "미설치")
+    except Exception as e:  # noqa: BLE001
+        return CheckResult("playwright_browser", False, str(e))
+
+
 def run_checks(settings: Settings) -> list[CheckResult]:
     return [
         _check_dir("app_data_dir", settings.app_data_dir),
         _check_dir("output_dir", settings.output_dir),
         _check_sqlite(settings.db_path),
         _check_catalog(),
+        _check_playwright(),
+        _check_dir("profile_dir", settings.profile_dir),
     ]

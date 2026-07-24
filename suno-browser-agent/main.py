@@ -11,6 +11,10 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("version", help="버전 출력")
     sub.add_parser("doctor", help="환경 점검")
     sub.add_parser("mcp", help="stdio MCP 서버 실행")
+    sub.add_parser("browser", help="브라우저 열기").add_argument("action", choices=["open"])
+    profile_parser = sub.add_parser("profile", help="프로필 관리")
+    profile_parser.add_argument("action", choices=["reset"])
+    profile_parser.add_argument("--yes", action="store_true")
     args = parser.parse_args(argv)
 
     if args.command == "version":
@@ -34,7 +38,32 @@ def main(argv: list[str] | None = None) -> int:
 
         settings = Settings.default()
         setup_logging(settings.log_dir)
+        ctx = __import__("application.app_context", fromlist=["AppContext"]).AppContext.build(settings)
+        ctx.recovery.recover()
         build_server(settings).run()  # stdio; stdout은 MCP 프로토콜 전용
+        return 0
+
+    if args.command == "browser" and args.action == "open":
+        import asyncio
+        from application.app_context import AppContext
+        from core.config import Settings
+
+        settings = Settings.default()
+        ctx = AppContext.build(settings)
+        asyncio.run(ctx.sessions.open_browser())
+        return 0
+
+    if args.command == "profile" and args.action == "reset":
+        import shutil
+        from core.config import Settings
+
+        settings = Settings.default()
+        if not args.yes:
+            print("프로필을 삭제하려면 --yes를 붙이세요")
+            return 1
+        if settings.profile_dir.exists():
+            shutil.rmtree(settings.profile_dir)
+        print(f"프로필 삭제됨: {settings.profile_dir}")
         return 0
 
     return 2

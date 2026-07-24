@@ -20,16 +20,19 @@ from browser.pages.login_page import probe
 from core.config import SUNO_CREATE_URL
 from core.exceptions import DownloadError, GenerationTimeoutError, NavigationError, SunoBrowserError
 from core.types import JobState, JobType
+from notifications.base import Notifier
+from notifications.null import NullNotifier
 from persistence.models import Job
 
 logger = logging.getLogger(__name__)
 
 
 class JobWorker:
-    def __init__(self, ctx: AppContext, create_url: str = SUNO_CREATE_URL, poll_interval: float = 5.0):
+    def __init__(self, ctx: AppContext, create_url: str = SUNO_CREATE_URL, poll_interval: float = 5.0, notifier: Notifier | None = None):
         self._ctx = ctx
         self._create_url = create_url
         self._poll_interval = poll_interval
+        self._notifier = notifier or NullNotifier()
         self._poll_pending = False
         self._poll_due = True  # 초기 체크 허용
         self._wake = asyncio.Event()
@@ -121,11 +124,13 @@ class JobWorker:
                     return  # 핸들러가 전진하지 못함 = 주차 (승인 대기 등)
         except SunoBrowserError as exc:
             svc.transition(job, JobState.FAILED, error=exc)
+            self._notifier.notify("생성 실패", str(exc.code))
         except Exception as exc:  # noqa: BLE001 - 워커는 죽지 않는다
             logger.exception("worker unexpected error job=%s", job.id)
             svc.transition(
                 job, JobState.FAILED, error=NavigationError(str(exc))
             )
+            self._notifier.notify("생성 실패", "UNKNOWN")
 
     async def _to_starting(self, job: Job) -> None:
         self._ctx.job_service.transition(
@@ -150,6 +155,7 @@ class JobWorker:
                 JobState.USER_ACTION_REQUIRED,
                 reason=result.user_action_reason or "login",
             )
+            self._notifier.notify("사용자 조치 필요", result.user_action_reason or "login")
             return
         svc.transition(job, JobState.NAVIGATING, current_step="navigate")
 
@@ -302,3 +308,4 @@ class JobWorker:
             result["completed_with_warnings"] = True
         job.result_json = json.dumps(result, ensure_ascii=False)
         svc.transition(job, JobState.COMPLETED, current_step="done")
+        self._notifier.notify("생성 완료", job.id)
