@@ -126,7 +126,7 @@ python -m pytest tests/e2e/ -v -s
 ### 로그인 상태가 감지되지 않음
 
 1. 실제 Suno.com에서 로그인 확인
-2. Locator Catalog의 login_indicator selector 검증
+2. Locator Catalog의 `pages.login.login_marker` 후보 검증
 3. `resources/locators/suno.default.json` 업데이트
 
 ### Playwright 설치 오류
