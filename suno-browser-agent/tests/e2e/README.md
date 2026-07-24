@@ -42,40 +42,67 @@ python -m pytest tests/e2e/ -v
 
 #### 4.1 실제 Suno DOM 확인
 
-브라우저 DevTools를 열어 Suno.com의 현재 요소들을 확인합니다:
-- 로그인 상태 표시 요소 (role, data-testid, class 등)
-- 생성 버튼 (role, label 등)
-- 다운로드 버튼
+브라우저 DevTools를 열어 Suno.com의 현재 요소들을 확인합니다.
+각 요소의 **accessible role**, **aria-label/name**, **placeholder**, 또는 **CSS selector**를 메모합니다.
+
+예시:
+- 로그인 상태 표시 요소: `role="button" name="Sign in"`
+- 생성 버튼: `role="button" name="Create"`
+- 설명 입력: `placeholder="Describe your song"` 또는 `role="textbox" name="..."`
 
 #### 4.2 Locator Catalog 갱신
 
-`resources/locators/suno.default.json` 파일을 편집합니다:
+`resources/locators/suno.default.json` 파일의 실제 구조를 따릅니다.
 
+**정확한 스키마**:
 ```json
 {
-  "login_indicator": {
-    "selector": "실제 DOM에서 확인한 selector",
-    "type": "xpath|css|role|label",
-    "version": 2
-  },
-  "create_button": {
-    "selector": "실제 DOM에서 확인한 selector",
-    "type": "role|label",
-    "version": 2
+  "catalog_version": "2026.07.1",
+  "pages": {
+    "login": {
+      "login_marker": [
+        {"by": "role", "role": "button", "name": "Sign in"}
+      ]
+    },
+    "create": {
+      "prompt_input": [
+        {"by": "role", "role": "textbox", "name": "Song description"},
+        {"by": "placeholder", "value": "Describe your song"}
+      ]
+    }
   }
 }
 ```
 
+**구조 설명**:
+- **최상위**: `catalog_version` (날짜 문자열 형식), `pages` (객체)
+- **pages**: `{page_name: {element_name: [후보1, 후보2, ...]}}`
+- **각 후보**: `{"by": "<타입>", ...파라미터}`
+- **허용된 `by` 값**: `role`, `label`, `placeholder`, `text`, `test_id`, `css`
+  (xpath는 **사용 불가**)
+
+**후보별 파라미터 예**:
+- **Role**: `{"by": "role", "role": "button", "name": "Sign in"}`
+- **Placeholder**: `{"by": "placeholder", "value": "Describe your song"}`
+- **Label**: `{"by": "label", "value": "Song Title"}`
+- **CSS**: `{"by": "css", "value": "article[data-song-id]"}`
+- **Text**: `{"by": "text", "value": "Create"}`
+
+**DOM 확인 후 갱신 방법**:
+1. 해당 요소의 accessible role, name, placeholder를 확인
+2. `pages.<page>.<element>` 배열의 후보를 추가하거나 수정
+3. 폴백이 필요하면 배열에 여러 후보 추가 (배열 순서대로 시도됨)
+
 #### 4.3 Catalog Version 증가
 
-`resources/locators/suno.default.json`의 최상위 `catalog_version`을 증가시킵니다:
-
+DOM 변경이 있으면 `catalog_version`을 증가시킵니다:
 ```json
 {
-  "catalog_version": 2,
-  "...": "..."
+  "catalog_version": "2026.07.2"
 }
 ```
+
+**형식**: `YYYY.MM.X` (날짜 문자열, 정수 아님)
 
 ## 주의사항
 
