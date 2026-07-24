@@ -17,7 +17,7 @@ def _job_at(ctx, state):
     job = ctx.job_service.create_job(JobType.GENERATE, {"prompt": "x"})
     path = [
         JobState.STARTING_BROWSER, JobState.CHECKING_LOGIN, JobState.NAVIGATING,
-        JobState.FILLING_FORM, JobState.SUBMITTING,
+        JobState.FILLING_FORM, JobState.AWAITING_APPROVAL, JobState.SUBMITTING,
         JobState.WAITING_FOR_GENERATION, JobState.RESULT_DETECTED,
         JobState.DOWNLOADING,
     ]
@@ -52,3 +52,15 @@ def test_waiting_states_left_alone(ctx):
 
 def test_context_exposes_recovery(ctx):
     assert isinstance(ctx.recovery, RecoveryService)
+
+
+def test_approved_awaiting_job_clears_approval_on_requeue(ctx):
+    from persistence.models import utcnow
+
+    job = _job_at(ctx, JobState.AWAITING_APPROVAL)
+    job.approved_at = utcnow()
+    ctx.repo.save(job)
+    RecoveryService(ctx.repo, ctx.job_service).recover()
+    loaded = ctx.repo.get(job.id)
+    assert loaded.state == JobState.QUEUED
+    assert loaded.approved_at is None  # 재실행 시 승인 게이트를 다시 거쳐야 함

@@ -6,6 +6,7 @@ WAITING 이후는 워커가 재기동 후 이어받는다.
 """
 
 from application.job_service import JobService
+from core.exceptions import SubmitStateUnknownError
 from core.types import JobState
 from persistence.repositories import JobRepository
 
@@ -15,11 +16,6 @@ _PRE_SUBMIT = (
     JobState.NAVIGATING,
     JobState.FILLING_FORM,
     JobState.AWAITING_APPROVAL,
-)
-_RESUMABLE_TAIL = (
-    JobState.WAITING_FOR_GENERATION,
-    JobState.RESULT_DETECTED,
-    JobState.DOWNLOADING,
 )
 
 
@@ -32,8 +28,6 @@ class RecoveryService:
         report = {"requeued": [], "needs_investigation": [], "user_action": []}
 
         for job in self._repo.list_jobs(state=JobState.SUBMITTING, limit=1000):
-            from core.exceptions import SubmitStateUnknownError
-
             self._svc.transition(
                 job,
                 JobState.USER_ACTION_REQUIRED,
@@ -46,6 +40,9 @@ class RecoveryService:
 
         for state in _PRE_SUBMIT:
             for job in self._repo.list_jobs(state=state, limit=1000):
+                # 재실행은 폼을 처음부터 다시 채우므로, 이전 승인은 무효다 —
+                # 승인 게이트를 다시 거치도록 approved_at을 초기화한다.
+                job.approved_at = None
                 self._svc.transition(job, JobState.PAUSED)
                 self._svc.transition(job, JobState.QUEUED)
                 report["requeued"].append(job.id)
@@ -53,6 +50,7 @@ class RecoveryService:
         for job in self._repo.list_jobs(
             state=JobState.USER_ACTION_REQUIRED, limit=1000
         ):
-            report["user_action"].append(job.id)
+            if job.id not in report["needs_investigation"]:
+                report["user_action"].append(job.id)
 
         return report
