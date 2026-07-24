@@ -11,6 +11,10 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("version", help="버전 출력")
     sub.add_parser("doctor", help="환경 점검")
     sub.add_parser("mcp", help="stdio MCP 서버 실행")
+    sub.add_parser("browser", help="브라우저 열기").add_argument("action", choices=["open"])
+    profile_parser = sub.add_parser("profile", help="프로필 관리")
+    profile_parser.add_argument("action", choices=["reset"])
+    profile_parser.add_argument("--yes", action="store_true")
     args = parser.parse_args(argv)
 
     if args.command == "version":
@@ -34,7 +38,42 @@ def main(argv: list[str] | None = None) -> int:
 
         settings = Settings.default()
         setup_logging(settings.log_dir)
-        build_server(settings).run()  # stdio; stdout은 MCP 프로토콜 전용
+        build_server(settings).run()  # stdio; stdout은 MCP 프로토콜 전용 (복구는 조립 내부에서 수행)
+        return 0
+
+    if args.command == "browser" and args.action == "open":
+        import asyncio
+        from application.app_context import AppContext
+        from core.config import Settings
+
+        settings = Settings.default()
+        ctx = AppContext.build(settings)
+
+        async def _open_and_wait() -> None:
+            await ctx.sessions.open_browser()
+            try:
+                input("브라우저를 닫으려면 Enter를 누르세요...")
+            finally:
+                # Ctrl+C·EOF 등 대기 중 예외에도 브라우저·프로필 락을 정리한다.
+                await ctx.runtime.stop()
+
+        # 단일 이벤트 루프에서 열기·대기·닫기를 모두 수행한다 — BrowserRuntime의
+        # asyncio.Lock은 최초 사용 루프에 귀속되므로, asyncio.run()을 두 번
+        # 호출하면 stop()에서 "다른 이벤트 루프에 귀속됨" 오류가 난다.
+        asyncio.run(_open_and_wait())
+        return 0
+
+    if args.command == "profile" and args.action == "reset":
+        import shutil
+        from core.config import Settings
+
+        settings = Settings.default()
+        if not args.yes:
+            print("프로필을 삭제하려면 --yes를 붙이세요")
+            return 1
+        if settings.profile_dir.exists():
+            shutil.rmtree(settings.profile_dir)
+        print(f"프로필 삭제됨: {settings.profile_dir}")
         return 0
 
     return 2

@@ -14,3 +14,9 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if "browser" in item.keywords:
             item.add_marker(skip)
+
+    if os.environ.get("RUN_SUNO_E2E") != "1":
+        skip_e2e = pytest.mark.skip(reason="RUN_SUNO_E2E=1 필요 (실제 Suno 계정·크레딧)")
+        for item in items:
+            if "e2e" in item.keywords:
+                item.add_marker(skip_e2e)

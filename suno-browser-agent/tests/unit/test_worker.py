@@ -331,3 +331,23 @@ async def test_second_waiting_job_still_polled_after_first_advances(ctx, monkeyp
     with contextlib.suppress(asyncio.CancelledError):
         await worker._task
     assert after > before  # B가 재장전된 폴로 계속 검사받음
+
+
+async def test_worker_notifies_on_user_action(ctx, monkeypatch):
+    import application.worker as worker_module
+    from browser.pages.login_page import SessionProbe
+
+    events = []
+
+    class _RecordingNotifier:
+        def notify(self, title, message):
+            events.append((title, message))
+
+    async def fake_probe(page, catalog):
+        return SessionProbe("no", "captcha")
+
+    monkeypatch.setattr(worker_module, "probe", fake_probe)
+    worker = JobWorker(ctx, create_url="about:blank", notifier=_RecordingNotifier())
+    job = ctx.job_service.create_job(JobType.GENERATE, {"prompt": "x"})
+    await worker.process(job)
+    assert any("조치" in t for t, _ in events)

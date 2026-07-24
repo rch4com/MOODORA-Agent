@@ -15,6 +15,6 @@ async def browser_page():
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(headless=True)
         page = await browser.new_page()
-        page.set_default_timeout(3000)  # 3s — 깨진 다운로드 링크의 expect_download 대기 단축
+        page.set_default_timeout(3000)  # 3s — contract 테스트의 요소·다운로드 대기 상한
         yield page
         await browser.close()

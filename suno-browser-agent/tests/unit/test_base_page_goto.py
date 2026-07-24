@@ -30,3 +30,18 @@ async def test_goto_passes_through_on_success():
     page = _OkPage()
     await goto(page, "https://suno.com/create")
     assert page.visited == "https://suno.com/create"
+
+
+async def test_goto_cause_does_not_leak_url():
+    class _LeakyError(PlaywrightError):
+        pass
+
+    class _LeakyPage:
+        async def goto(self, url):
+            raise _LeakyError(f"failed loading {url}")
+
+    with pytest.raises(NavigationError) as exc_info:
+        await goto(_LeakyPage(), "https://suno.com/create?token=SECRET")
+    chained = str(exc_info.value.__cause__) if exc_info.value.__cause__ else ""
+    assert "SECRET" not in str(exc_info.value)
+    assert "SECRET" not in chained

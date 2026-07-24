@@ -6,7 +6,7 @@ def test_all_checks_pass_with_writable_dirs(tmp_path):
     settings = Settings(app_data_dir=tmp_path / "app", output_dir=tmp_path / "out")
     results = run_checks(settings)
     assert [r.name for r in results] == [
-        "app_data_dir", "output_dir", "sqlite", "locator_catalog",
+        "app_data_dir", "output_dir", "sqlite", "locator_catalog", "playwright_browser", "profile_dir",
     ]
     assert all(r.ok for r in results), [r.detail for r in results if not r.ok]
 
@@ -29,3 +29,13 @@ def test_catalog_check_contains_unexpected_errors(tmp_path, monkeypatch):
     catalog = [r for r in results if r.name == "locator_catalog"][0]
     assert catalog.ok is False
     assert "boom" in catalog.detail
+
+
+def test_run_checks_includes_playwright_and_profile(tmp_path):
+    from application.doctor import run_checks
+    from core.config import Settings
+
+    settings = Settings(app_data_dir=tmp_path / "app", output_dir=tmp_path / "out")
+    names = [r.name for r in run_checks(settings)]
+    assert "playwright_browser" in names
+    assert "profile_dir" in names

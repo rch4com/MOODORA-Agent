@@ -13,6 +13,9 @@ dependencies = [
   "playwright>=1.45",
 ]
 
+[project.scripts]
+my-suno-agent = "main:main"
+
 [project.optional-dependencies]
 dev = [
   "pytest>=8.0",
@@ -20,7 +23,11 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["core", "application", "browser", "persistence", "tools"]
+packages = ["core", "application", "browser", "persistence", "tools", "notifications"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"resources" = "resources"
+"main.py" = "main.py"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -28,4 +35,5 @@ asyncio_mode = "auto"
 markers = [
   "browser: headed 브라우저 창을 기동하는 테스트 (RUN_BROWSER_IT=1일 때만 실행)",
   "contract: 로컬 HTML Fixture 대상 Page Object 계약 테스트 (헤드리스 Chromium)",
+  "e2e: 실제 Suno 계정 접속 테스트 (RUN_SUNO_E2E=1일 때만, 크레딧 소모)",
 ]

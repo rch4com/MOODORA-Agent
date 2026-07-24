@@ -28,7 +28,8 @@ class FeedPage:
         return ids
 
     def _card(self, card_id: str) -> Locator:
-        return self._page.locator(f'article[data-song-id="{card_id}"]')
+        escaped = card_id.replace("\\", "\\\\").replace('"', '\\"')
+        return self._page.locator(f'article[data-song-id="{escaped}"]')
 
     async def is_complete(self, card_id: str) -> bool:
         link = self._card(card_id).get_by_role("link", name="Download", exact=True)
