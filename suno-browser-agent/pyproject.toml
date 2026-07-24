@@ -35,4 +35,5 @@ asyncio_mode = "auto"
 markers = [
   "browser: headed 브라우저 창을 기동하는 테스트 (RUN_BROWSER_IT=1일 때만 실행)",
   "contract: 로컬 HTML Fixture 대상 Page Object 계약 테스트 (헤드리스 Chromium)",
+  "e2e: 실제 Suno 계정 접속 테스트 (RUN_SUNO_E2E=1일 때만, 크레딧 소모)",
 ]
