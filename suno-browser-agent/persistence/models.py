@@ -37,6 +37,7 @@ class Job:
     app_version: str = ""
     locator_catalog_version: str = ""
     resume_state: str | None = None
+    diagnostic_id: str | None = None
 
     @classmethod
     def new(

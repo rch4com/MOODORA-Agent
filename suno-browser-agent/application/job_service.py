@@ -43,6 +43,7 @@ class JobService:
         current_step: str | None = None,
         reason: str | None = None,
         error: SunoBrowserError | None = None,
+        diagnostic_id: str | None = None,
     ) -> Job:
         ensure_transition(job.state, new_state)
         if (
@@ -75,11 +76,18 @@ class JobService:
         if error is not None:
             job.error_code = error.code
             job.error_message = str(error)
+        if diagnostic_id is not None:
+            job.diagnostic_id = diagnostic_id
         if new_state == JobState.STARTING_BROWSER and job.started_at is None:
             job.started_at = utcnow()
         if new_state == JobState.COMPLETED:
             job.completed_at = utcnow()
-        self._persist_restoring(job, snapshot, "state_changed", old_state, new_state, {"reason": reason} if reason else None)
+        payload = {
+            k: v
+            for k, v in (("reason", reason), ("diagnostic_id", diagnostic_id))
+            if v is not None
+        }
+        self._persist_restoring(job, snapshot, "state_changed", old_state, new_state, payload or None)
         return job
 
     def mark_submit_attempted(self, job: Job) -> Job:

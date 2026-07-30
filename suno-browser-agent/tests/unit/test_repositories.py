@@ -116,6 +116,7 @@ def test_connect_adds_resume_state_to_legacy_db(tmp_path):
     conn = connect(db_path)
     cols = {row["name"] for row in conn.execute("PRAGMA table_info(jobs)")}
     assert "resume_state" in cols
+    assert "diagnostic_id" in cols
     conn.close()
 
 

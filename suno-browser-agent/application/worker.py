@@ -10,19 +10,22 @@ import json
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
+from uuid import uuid4
 
 from application.app_context import AppContext
 from application.manifest import sha256_of, write_outputs
+from browser.diagnostics import capture_page
 from browser.pages.base_page import goto
 from browser.pages.create_page import CreatePage
 from browser.pages.feed_page import FeedPage
 from browser.pages.login_page import probe
 from core.config import SUNO_CREATE_URL
 from core.exceptions import DownloadError, GenerationTimeoutError, NavigationError, SunoBrowserError
+from core.security import mask_text
 from core.types import JobState, JobType
 from notifications.base import Notifier
 from notifications.null import NullNotifier
-from persistence.models import Job
+from persistence.models import Job, utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -123,14 +126,71 @@ class JobWorker:
                 if job.state == before:
                     return  # 핸들러가 전진하지 못함 = 주차 (승인 대기 등)
         except SunoBrowserError as exc:
-            svc.transition(job, JobState.FAILED, error=exc)
+            diagnostic_id = await self._capture_diagnostics(job, exc)
+            svc.transition(
+                job, JobState.FAILED, error=exc, diagnostic_id=diagnostic_id
+            )
             self._notifier.notify("생성 실패", str(exc.code))
         except Exception as exc:  # noqa: BLE001 - 워커는 죽지 않는다
             logger.exception("worker unexpected error job=%s", job.id)
+            error = NavigationError(str(exc))
+            diagnostic_id = await self._capture_diagnostics(job, error)
             svc.transition(
-                job, JobState.FAILED, error=NavigationError(str(exc))
+                job, JobState.FAILED, error=error, diagnostic_id=diagnostic_id
             )
             self._notifier.notify("생성 실패", "UNKNOWN")
+
+    async def _capture_diagnostics(self, job: Job, error: SunoBrowserError) -> str:
+        """실패 진단 자료를 남기고 diagnostic_id를 반환한다 (2차 요구사항 §21.3).
+
+        수집 실패가 원인 예외를 가려서는 안 되므로 예외를 삼킨다. 진단 때문에
+        브라우저를 새로 기동하지 않는다 — 이미 떠 있을 때만 화면을 읽는다.
+        """
+        diagnostic_id = f"diag_{uuid4().hex[:12]}"
+        dest = self._ctx.settings.diagnostics_dir / diagnostic_id
+        context = {
+            "diagnostic_id": diagnostic_id,
+            "job_id": job.id,
+            "captured_at": utcnow(),
+            "state": job.state.value,
+            "current_step": job.current_step,
+            "error_code": error.code,
+            "error_message": mask_text(str(error)),
+            "app_version": job.app_version,
+            "locator_catalog_version": job.locator_catalog_version,
+        }
+        try:
+            dest.mkdir(parents=True, exist_ok=True)
+            self._write_context(dest, context)
+            if self._ctx.runtime.running:
+                async with self._ctx.runtime.interaction_lock:
+                    page = await self._ctx.runtime.page()
+                    context |= await capture_page(
+                        page,
+                        dest,
+                        screenshot=self._ctx.settings.diagnostic_screenshot_on_failure,
+                    )
+                self._write_context(dest, context)
+        except Exception:  # noqa: BLE001 - 진단 실패는 원인 예외를 가리지 않는다
+            logger.exception(
+                "diagnostics capture failed job=%s diagnostic_id=%s",
+                job.id,
+                diagnostic_id,
+            )
+            return diagnostic_id
+        logger.info(
+            "diagnostics captured job=%s diagnostic_id=%s error_code=%s",
+            job.id,
+            diagnostic_id,
+            error.code,
+        )
+        return diagnostic_id
+
+    @staticmethod
+    def _write_context(dest: Path, context: dict) -> None:
+        (dest / "context.json").write_text(
+            json.dumps(context, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
 
     async def _to_starting(self, job: Job) -> None:
         self._ctx.job_service.transition(

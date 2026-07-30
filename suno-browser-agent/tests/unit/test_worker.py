@@ -351,3 +351,142 @@ async def test_worker_notifies_on_user_action(ctx, monkeypatch):
     job = ctx.job_service.create_job(JobType.GENERATE, {"prompt": "x"})
     await worker.process(job)
     assert any("조치" in t for t, _ in events)
+
+
+# ── 실패 진단 아티팩트 (2차 요구사항 §21.3) ──────────────────────
+
+
+class _DiagLocator:
+    async def aria_snapshot(self):
+        return "- button \"Create\""
+
+
+class _DiagPage:
+    url = "https://suno.com/create?session_token=topsecretvalue"
+
+    def locator(self, selector):
+        return _DiagLocator()
+
+    async def screenshot(self, path, **kwargs):
+        from pathlib import Path as _Path
+
+        _Path(path).write_bytes(b"\x89PNG fake")
+
+
+class _PageRuntime(_FakeRuntimeForWorker):
+    async def page(self):
+        return _DiagPage()
+
+
+def _failing_probe_worker(ctx, monkeypatch, notifier=None):
+    import application.worker as worker_module
+    from core.exceptions import NavigationError
+
+    async def boom_probe(page, catalog):
+        raise NavigationError(
+            "페이지 이동 실패: https://suno.com/create?session_token=topsecretvalue"
+        )
+
+    monkeypatch.setattr(worker_module, "probe", boom_probe)
+    return JobWorker(ctx, create_url="about:blank", notifier=notifier)
+
+
+async def test_failed_job_records_diagnostic_artifacts(ctx, monkeypatch):
+    monkeypatch.setattr(ctx, "runtime", _PageRuntime())
+    worker = _failing_probe_worker(ctx, monkeypatch)
+    job = ctx.job_service.create_job(JobType.GENERATE, {"prompt": "x"})
+    await worker.process(job)
+
+    loaded = ctx.repo.get(job.id)
+    assert loaded.state == JobState.FAILED
+    assert loaded.diagnostic_id and loaded.diagnostic_id.startswith("diag_")
+
+    dest = ctx.settings.diagnostics_dir / loaded.diagnostic_id
+    assert (dest / "screenshot.png").stat().st_size > 0
+    raw = (dest / "context.json").read_text(encoding="utf-8")
+    context = json.loads(raw)
+    assert "topsecretvalue" not in raw
+    assert context["diagnostic_id"] == loaded.diagnostic_id
+    assert context["job_id"] == job.id
+    assert context["error_code"] == "NAVIGATION"
+    assert context["current_step"] == "login"
+    assert context["state"] == JobState.CHECKING_LOGIN.value
+    assert context["app_version"] == loaded.app_version
+    assert context["locator_catalog_version"] == ctx.catalog.version
+    assert context["url"] == "https://suno.com/create?***"
+    assert context["screenshot"] == "screenshot.png"
+    assert context["captured_at"]
+
+
+async def test_failure_event_carries_diagnostic_id(ctx, monkeypatch):
+    monkeypatch.setattr(ctx, "runtime", _PageRuntime())
+    worker = _failing_probe_worker(ctx, monkeypatch)
+    job = ctx.job_service.create_job(JobType.GENERATE, {"prompt": "x"})
+    await worker.process(job)
+
+    diagnostic_id = ctx.repo.get(job.id).diagnostic_id
+    failure_events = [
+        e
+        for e in ctx.repo.events(job.id)
+        if e["new_state"] == JobState.FAILED.value
+    ]
+    assert failure_events
+    assert diagnostic_id in (failure_events[-1]["payload_json"] or "")
+
+
+async def test_diagnostic_screenshot_flag_disables_capture(tmp_path, monkeypatch):
+    ctx = AppContext.build(
+        Settings(
+            app_data_dir=tmp_path / "app",
+            output_dir=tmp_path / "out",
+            diagnostic_screenshot_on_failure=False,
+        )
+    )
+    monkeypatch.setattr(ctx, "runtime", _PageRuntime())
+    worker = _failing_probe_worker(ctx, monkeypatch)
+    job = ctx.job_service.create_job(JobType.GENERATE, {"prompt": "x"})
+    await worker.process(job)
+
+    loaded = ctx.repo.get(job.id)
+    dest = ctx.settings.diagnostics_dir / loaded.diagnostic_id
+    assert not (dest / "screenshot.png").exists()
+    context = json.loads((dest / "context.json").read_text(encoding="utf-8"))
+    assert "screenshot" not in context
+    assert context["url"] == "https://suno.com/create?***"
+
+
+async def test_diagnostics_capture_failure_does_not_hide_job_failure(ctx, monkeypatch):
+    class _DeadRuntime(_FakeRuntimeForWorker):
+        async def page(self):
+            raise RuntimeError("browser gone")
+
+    monkeypatch.setattr(ctx, "runtime", _DeadRuntime())
+    worker = _failing_probe_worker(ctx, monkeypatch)
+    job = ctx.job_service.create_job(JobType.GENERATE, {"prompt": "x"})
+    await worker.process(job)
+
+    loaded = ctx.repo.get(job.id)
+    assert loaded.state == JobState.FAILED
+    assert loaded.error_code == "NAVIGATION"
+    assert loaded.diagnostic_id
+    dest = ctx.settings.diagnostics_dir / loaded.diagnostic_id
+    context = json.loads((dest / "context.json").read_text(encoding="utf-8"))
+    assert context["error_code"] == "NAVIGATION"
+    assert "url" not in context
+
+
+async def test_diagnostics_skipped_when_browser_never_started(ctx, monkeypatch):
+    async def boom_to_starting(job):
+        raise RuntimeError("early failure")
+
+    worker = JobWorker(ctx, create_url="about:blank")
+    monkeypatch.setattr(worker, "_to_starting", boom_to_starting)
+    job = ctx.job_service.create_job(JobType.GENERATE, {"prompt": "x"})
+    await worker.process(job)
+
+    loaded = ctx.repo.get(job.id)
+    assert loaded.state == JobState.FAILED
+    dest = ctx.settings.diagnostics_dir / loaded.diagnostic_id
+    context = json.loads((dest / "context.json").read_text(encoding="utf-8"))
+    assert "url" not in context  # 진단 때문에 브라우저를 기동하지 않는다
+    assert not (dest / "screenshot.png").exists()

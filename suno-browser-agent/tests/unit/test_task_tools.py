@@ -16,6 +16,16 @@ def service(tmp_path):
     conn.close()
 
 
+def test_job_summary_exposes_diagnostic_id(service):
+    """진단 ID는 사용자가 실패 자료를 찾는 유일한 열쇠다 (2차 요구사항 §20)."""
+    job = service.create_job(JobType.GENERATE, {"prompt": "x"})
+    assert job_summary(job)["diagnostic_id"] is None
+    job = service.transition(
+        job, JobState.FAILED, diagnostic_id="diag_abc123"
+    )
+    assert job_summary(job)["diagnostic_id"] == "diag_abc123"
+
+
 def test_job_summary_excludes_full_prompt(service):
     long_prompt = "비 오는 서울 " * 50
     job = service.create_job(JobType.GENERATE, {"prompt": long_prompt})

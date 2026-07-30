@@ -33,6 +33,7 @@ def job_summary(job: Job) -> dict:
         "submit_confirmed": job.submit_confirmed,
         "error_code": job.error_code,
         "error_message": job.error_message,
+        "diagnostic_id": job.diagnostic_id,
         "retry_count": job.retry_count,
         "created_at": job.created_at,
         "updated_at": job.updated_at,

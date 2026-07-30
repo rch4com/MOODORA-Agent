@@ -19,6 +19,8 @@ def test_valid_defaults(tmp_path):
     assert s.db_path == tmp_path / "app" / "db" / "agent.sqlite3"
     assert s.profile_dir == tmp_path / "app" / "BrowserProfile"
     assert s.log_dir == tmp_path / "app" / "logs"
+    assert s.diagnostics_dir == tmp_path / "app" / "diagnostics"
+    assert s.diagnostic_screenshot_on_failure is True
 
 
 def test_headless_rejected_in_mvp(tmp_path):
