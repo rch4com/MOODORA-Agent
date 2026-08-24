@@ -1,8 +1,8 @@
 from dataclasses import dataclass
 
-from application.session_service import BrowserSessionService, NullSessionService
-from browser.locator_catalog import LocatorCatalog
-from tools.session_tools import get_session_status, open_browser
+from suno_browser_agent.application.session_service import BrowserSessionService, NullSessionService
+from suno_browser_agent.browser.locator_catalog import LocatorCatalog
+from suno_browser_agent.tools.session_tools import get_session_status, open_browser
 
 
 @dataclass
@@ -58,7 +58,7 @@ async def test_open_browser_tool_envelope_success():
 
 
 async def test_tool_wraps_browser_errors_in_envelope():
-    from core.exceptions import BrowserLaunchError
+    from suno_browser_agent.core.exceptions import BrowserLaunchError
 
     class ExplodingService:
         async def status(self):
@@ -77,7 +77,7 @@ async def test_tool_wraps_browser_errors_in_envelope():
 
 import asyncio
 
-from browser.locator_catalog import LocatorCatalog
+from suno_browser_agent.browser.locator_catalog import LocatorCatalog
 
 
 class SlowRuntime:
@@ -106,8 +106,8 @@ class SlowRuntime:
 
 
 async def test_service_calls_are_serialized(monkeypatch):
-    import application.session_service as ss
-    from browser.pages.login_page import SessionProbe
+    import suno_browser_agent.application.session_service as ss
+    from suno_browser_agent.browser.pages.login_page import SessionProbe
 
     async def fake_probe(page, catalog):
         return SessionProbe("yes", None)
@@ -130,10 +130,10 @@ async def test_service_calls_are_serialized(monkeypatch):
 
 
 def _busy_repo(tmp_path):
-    from application.job_service import JobService
-    from core.types import JobState, JobType
-    from persistence.database import connect
-    from persistence.repositories import JobRepository
+    from suno_browser_agent.application.job_service import JobService
+    from suno_browser_agent.core.types import JobState, JobType
+    from suno_browser_agent.persistence.database import connect
+    from suno_browser_agent.persistence.repositories import JobRepository
 
     repo = JobRepository(connect(tmp_path / "busy.sqlite3"))
     svc = JobService(repo, app_version="0.1.0", catalog_version="2026.07.1")
@@ -147,8 +147,8 @@ def _busy_repo(tmp_path):
 
 
 async def _open_with(monkeypatch, runtime, repo):
-    import application.session_service as ss
-    from browser.pages.login_page import SessionProbe
+    import suno_browser_agent.application.session_service as ss
+    from suno_browser_agent.browser.pages.login_page import SessionProbe
 
     calls = {"goto": 0}
 
@@ -178,10 +178,10 @@ async def test_open_browser_navigates_when_idle(monkeypatch, tmp_path):
 
 
 async def test_open_browser_skips_goto_during_user_action(monkeypatch, tmp_path):
-    from application.job_service import JobService
-    from core.types import JobState, JobType
-    from persistence.database import connect
-    from persistence.repositories import JobRepository
+    from suno_browser_agent.application.job_service import JobService
+    from suno_browser_agent.core.types import JobState, JobType
+    from suno_browser_agent.persistence.database import connect
+    from suno_browser_agent.persistence.repositories import JobRepository
 
     repo = JobRepository(connect(tmp_path / "uar.sqlite3"))
     svc = JobService(repo, app_version="0.1.0", catalog_version="2026.07.1")

@@ -1,8 +1,8 @@
 import pytest
 from playwright.async_api import Error as PlaywrightError
 
-from browser.pages.base_page import goto
-from core.exceptions import NavigationError
+from suno_browser_agent.browser.pages.base_page import goto
+from suno_browser_agent.core.exceptions import NavigationError
 
 
 class _BoomPage:

@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from browser.locator_catalog import LocatorCatalog, LocatorSpec
-from core.exceptions import ConfigurationError, LocatorNotFoundError
+from suno_browser_agent.browser.locator_catalog import LocatorCatalog, LocatorSpec
+from suno_browser_agent.core.exceptions import ConfigurationError, LocatorNotFoundError
 
 
 def test_default_catalog_loads():

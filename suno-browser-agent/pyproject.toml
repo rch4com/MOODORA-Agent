@@ -14,7 +14,7 @@ dependencies = [
 ]
 
 [project.scripts]
-my-suno-agent = "main:main"
+my-suno-agent = "suno_browser_agent.cli:main"
 
 [project.optional-dependencies]
 dev = [
@@ -23,11 +23,8 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["core", "application", "browser", "persistence", "tools", "notifications"]
-
-[tool.hatch.build.targets.wheel.force-include]
-"resources" = "resources"
-"main.py" = "main.py"
+# src-layout 단일 패키지. resources도 패키지 안에 있어 함께 실린다.
+packages = ["src/suno_browser_agent"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

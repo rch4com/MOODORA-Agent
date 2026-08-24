@@ -1,8 +1,8 @@
 import pytest
 
-from browser.locator_catalog import LocatorCatalog
-from browser.pages.create_page import CreatePage
-from core.exceptions import InputValidationError
+from suno_browser_agent.browser.locator_catalog import LocatorCatalog
+from suno_browser_agent.browser.pages.create_page import CreatePage
+from suno_browser_agent.core.exceptions import InputValidationError
 from tests.contract.conftest import fixture_uri
 
 pytestmark = pytest.mark.contract

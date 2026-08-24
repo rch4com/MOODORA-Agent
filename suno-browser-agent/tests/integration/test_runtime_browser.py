@@ -1,8 +1,8 @@
 import pytest
 
-from browser.runtime import BrowserRuntime
-from core.config import Settings
-from core.exceptions import BrowserProfileLockedError
+from suno_browser_agent.browser.runtime import BrowserRuntime
+from suno_browser_agent.core.config import Settings
+from suno_browser_agent.core.exceptions import BrowserProfileLockedError
 
 
 def _settings(tmp_path) -> Settings:

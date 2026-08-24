@@ -1,7 +1,10 @@
 import ast
 from pathlib import Path
 
-BROWSER_DIR = Path(__file__).resolve().parent.parent.parent / "browser"
+PACKAGE = "suno_browser_agent"
+PACKAGE_DIR = Path(__file__).resolve().parent.parent.parent / "src" / PACKAGE
+BROWSER_DIR = PACKAGE_DIR / "browser"
+TOOLS_DIR = PACKAGE_DIR / "tools"
 
 
 def _imported_modules(py_file: Path) -> list[str]:
@@ -15,36 +18,30 @@ def _imported_modules(py_file: Path) -> list[str]:
     return modules
 
 
-def test_browser_layer_never_imports_application():
-    violations = []
-    for py_file in BROWSER_DIR.rglob("*.py"):
+def _layer_of(module: str) -> str:
+    """임포트 대상의 계층 이름 (suno_browser_agent.browser.pages → browser)."""
+    parts = module.split(".")
+    if parts and parts[0] == PACKAGE:
+        parts = parts[1:]
+    return parts[0] if parts else ""
+
+
+def _violations(directory: Path, forbidden_layers: set[str]) -> list[str]:
+    found = []
+    for py_file in directory.rglob("*.py"):
         for module in _imported_modules(py_file):
-            if module == "application" or module.startswith("application."):
-                violations.append(f"{py_file.name}: {module}")
-    assert violations == []
+            if _layer_of(module) in forbidden_layers:
+                found.append(f"{py_file.name}: {module}")
+    return found
 
 
-TOOLS_DIR = BROWSER_DIR.parent / "tools"
+def test_browser_layer_never_imports_application():
+    assert _violations(BROWSER_DIR, {"application"}) == []
 
 
 def test_tools_layer_never_imports_browser_or_playwright():
-    violations = []
-    for py_file in TOOLS_DIR.rglob("*.py"):
-        for module in _imported_modules(py_file):
-            if (
-                module == "browser"
-                or module.startswith("browser.")
-                or module == "playwright"
-                or module.startswith("playwright.")
-            ):
-                violations.append(f"{py_file.name}: {module}")
-    assert violations == []
+    assert _violations(TOOLS_DIR, {"browser", "playwright"}) == []
 
 
 def test_browser_layer_never_imports_tools():
-    violations = []
-    for py_file in BROWSER_DIR.rglob("*.py"):
-        for module in _imported_modules(py_file):
-            if module == "tools" or module.startswith("tools."):
-                violations.append(f"{py_file.name}: {module}")
-    assert violations == []
+    assert _violations(BROWSER_DIR, {"tools"}) == []

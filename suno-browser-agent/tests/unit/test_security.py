@@ -1,6 +1,6 @@
-from core.exceptions import NavigationError
-from core.result import fail
-from core.security import mask_text, mask_url
+from suno_browser_agent.core.exceptions import NavigationError
+from suno_browser_agent.core.result import fail
+from suno_browser_agent.core.security import mask_text, mask_url
 
 
 def test_mask_text_hides_emails():

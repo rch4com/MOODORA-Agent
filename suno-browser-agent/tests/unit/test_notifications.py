@@ -1,6 +1,6 @@
-from notifications.base import Notifier
-from notifications.null import NullNotifier
-from notifications.windows import WindowsToastNotifier
+from suno_browser_agent.notifications.base import Notifier
+from suno_browser_agent.notifications.null import NullNotifier
+from suno_browser_agent.notifications.windows import WindowsToastNotifier
 
 
 def test_null_notifier_is_noop():
@@ -17,7 +17,7 @@ def test_windows_notifier_masks_and_swallows(monkeypatch):
     def fake_run(args, **kwargs):
         calls["script"] = args
 
-    monkeypatch.setattr("notifications.windows.subprocess.run", fake_run)
+    monkeypatch.setattr("suno_browser_agent.notifications.windows.subprocess.run", fake_run)
     WindowsToastNotifier().notify("로그인 필요", "token=SECRET 확인")
     joined = " ".join(calls["script"])
     assert "SECRET" not in joined
@@ -28,5 +28,5 @@ def test_windows_notifier_swallows_errors(monkeypatch):
     def boom(args, **kwargs):
         raise OSError("no powershell")
 
-    monkeypatch.setattr("notifications.windows.subprocess.run", boom)
+    monkeypatch.setattr("suno_browser_agent.notifications.windows.subprocess.run", boom)
     WindowsToastNotifier().notify("t", "m")  # 예외 전파 안 됨

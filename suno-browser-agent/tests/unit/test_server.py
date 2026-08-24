@@ -1,11 +1,11 @@
-from application.job_service import JobService
-from application.session_service import NullSessionService
-from core.config import Settings
-from core.server import build_server
-from core.types import JobState, JobType
-from persistence.database import connect
-from persistence.repositories import JobRepository
-from tools.session_tools import get_session_status
+from suno_browser_agent.application.job_service import JobService
+from suno_browser_agent.application.session_service import NullSessionService
+from suno_browser_agent.core.config import Settings
+from suno_browser_agent.core.server import build_server
+from suno_browser_agent.core.types import JobState, JobType
+from suno_browser_agent.persistence.database import connect
+from suno_browser_agent.persistence.repositories import JobRepository
+from suno_browser_agent.tools.session_tools import get_session_status
 
 
 def _settings(tmp_path) -> Settings:

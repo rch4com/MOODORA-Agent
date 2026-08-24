@@ -1,7 +1,7 @@
 import pytest
 
-from browser.locator_catalog import LocatorCatalog
-from browser.pages.login_page import SessionProbe, probe
+from suno_browser_agent.browser.locator_catalog import LocatorCatalog
+from suno_browser_agent.browser.pages.login_page import SessionProbe, probe
 from tests.contract.conftest import fixture_uri
 
 pytestmark = pytest.mark.contract

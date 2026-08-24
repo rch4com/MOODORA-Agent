@@ -1,9 +1,9 @@
 import hashlib
 import json
 
-from application.manifest import build_manifest, sha256_of, write_outputs
-from core.types import JobType
-from persistence.models import Job
+from suno_browser_agent.application.manifest import build_manifest, sha256_of, write_outputs
+from suno_browser_agent.core.types import JobType
+from suno_browser_agent.persistence.models import Job
 
 
 def _job() -> Job:

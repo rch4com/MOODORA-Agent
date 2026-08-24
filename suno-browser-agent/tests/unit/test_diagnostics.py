@@ -5,7 +5,7 @@
 
 from pathlib import Path
 
-from browser.diagnostics import ARIA_SNAPSHOT_LIMIT, SCREENSHOT_NAME, capture_page
+from suno_browser_agent.browser.diagnostics import ARIA_SNAPSHOT_LIMIT, SCREENSHOT_NAME, capture_page
 
 
 class _FakeLocator:

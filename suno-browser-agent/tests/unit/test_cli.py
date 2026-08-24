@@ -1,4 +1,4 @@
-from main import main
+from suno_browser_agent.cli import main
 
 
 def test_version_command_prints_version(capsys):
@@ -7,7 +7,7 @@ def test_version_command_prints_version(capsys):
 
 
 def test_doctor_command_exit_zero_on_success(capsys, monkeypatch, tmp_path):
-    from core.config import Settings
+    from suno_browser_agent.core.config import Settings
 
     monkeypatch.setattr(
         Settings,
@@ -25,7 +25,7 @@ def test_doctor_command_exit_zero_on_success(capsys, monkeypatch, tmp_path):
 
 
 def test_profile_reset_removes_profile(tmp_path, monkeypatch, capsys):
-    from core.config import Settings
+    from suno_browser_agent.core.config import Settings
 
     settings = Settings(app_data_dir=tmp_path / "app", output_dir=tmp_path / "out")
     settings.profile_dir.mkdir(parents=True)
@@ -33,7 +33,7 @@ def test_profile_reset_removes_profile(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(
         Settings, "default", classmethod(lambda cls: settings)
     )
-    from main import main
+    from suno_browser_agent.cli import main
 
     assert main(["profile", "reset", "--yes"]) == 0
     assert not settings.profile_dir.exists()

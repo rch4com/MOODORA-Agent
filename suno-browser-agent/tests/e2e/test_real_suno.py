@@ -15,8 +15,8 @@ pytestmark = pytest.mark.e2e
     os.environ.get("RUN_SUNO_E2E") != "1", reason="실제 Suno 접속 필요"
 )
 async def test_session_status_reports_login(tmp_path):
-    from application.app_context import AppContext
-    from core.config import Settings
+    from suno_browser_agent.application.app_context import AppContext
+    from suno_browser_agent.core.config import Settings
 
     ctx = AppContext.build(
         Settings(app_data_dir=tmp_path / "app", output_dir=tmp_path / "out")

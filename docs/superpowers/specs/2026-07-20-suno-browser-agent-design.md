@@ -80,30 +80,32 @@ Playwright 브라우저·작업 큐·SQLite를 모두 소유한다. 클라이언
 ```text
 suno-browser-agent/
 ├─ pyproject.toml
-├─ main.py                  # mcp / browser / profile / doctor / version 진입점
+├─ main.py                  # 개발용 런처 (src/를 경로에 넣고 cli로 위임)
 ├─ LICENSES/THIRD_PARTY_NOTICES.md   # SunoMCP MIT 고지
-├─ core/                    # config, server(FastMCP), types, exceptions,
-│                           # result(공통 Envelope), logging, security(마스킹)
-├─ application/             # job_service(상태 전환 단일 지점), generation_service,
-│                           # session_service, download_service, approval_service,
-│                           # recovery_service
-├─ browser/
-│  ├─ client.py             # SunoBrowserClient Facade (Protocol)
-│  ├─ runtime.py            # Persistent Context, Profile Lock
-│  ├─ profile_manager.py
-│  ├─ capability_detector.py
-│  ├─ locator_catalog.py    # resources/locators/*.json 로드, fallback 실행
-│  ├─ diagnostics.py
-│  ├─ pages/                # base, login, create, library, song
-│  └─ workflows/            # login, generate, custom_generate, result_watch, download
-├─ tools/                   # audio_tools, task_tools, session_tools,
-│                           # info_tools, diagnostic_tools
-├─ persistence/             # database, models, repositories, manifest, migrations/
-├─ credentials/             # CredentialStore 추상화, windows_credential_manager, null_store
-├─ notifications/           # Windows 토스트
-├─ prompts/                 # 에이전트용 사용 규칙·승인 흐름 안내
-├─ resources/locators/      # suno.default.json + schema.json
-└─ tests/                   # unit / contract / integration / e2e / fixtures / snapshots
+├─ tests/                   # unit / contract / integration / e2e / fixtures / snapshots
+└─ src/suno_browser_agent/  # 단일 최상위 패키지 (site-packages 이름 충돌 방지)
+   ├─ cli.py                # mcp / browser / profile / doctor / version 진입점
+   ├─ core/                 # config, server(FastMCP), types, exceptions,
+   │                        # result(공통 Envelope), logging, security(마스킹)
+   ├─ application/          # job_service(상태 전환 단일 지점), generation_service,
+   │                        # session_service, download_service, approval_service,
+   │                        # recovery_service
+   ├─ browser/
+   │  ├─ client.py          # SunoBrowserClient Facade (Protocol)
+   │  ├─ runtime.py         # Persistent Context, Profile Lock
+   │  ├─ profile_manager.py
+   │  ├─ capability_detector.py
+   │  ├─ locator_catalog.py # resources/locators/*.json 로드, fallback 실행
+   │  ├─ diagnostics.py
+   │  ├─ pages/             # base, login, create, library, song
+   │  └─ workflows/         # login, generate, custom_generate, result_watch, download
+   ├─ tools/                # audio_tools, task_tools, session_tools,
+   │                        # info_tools, diagnostic_tools
+   ├─ persistence/          # database, models, repositories, manifest, migrations/
+   ├─ credentials/          # CredentialStore 추상화, windows_credential_manager, null_store
+   ├─ notifications/        # Windows 토스트
+   ├─ prompts/              # 에이전트용 사용 규칙·승인 흐름 안내
+   └─ resources/locators/   # suno.default.json + schema.json
 ```
 
 ### 4.3 계층 규칙

@@ -1,5 +1,5 @@
-from application.doctor import run_checks
-from core.config import Settings
+from suno_browser_agent.application.doctor import run_checks
+from suno_browser_agent.core.config import Settings
 
 
 def test_all_checks_pass_with_writable_dirs(tmp_path):
@@ -18,7 +18,7 @@ def test_catalog_version_reported(tmp_path):
 
 
 def test_catalog_check_contains_unexpected_errors(tmp_path, monkeypatch):
-    import application.doctor as doctor_module
+    import suno_browser_agent.application.doctor as doctor_module
 
     def boom():
         raise RuntimeError("boom")
@@ -32,8 +32,8 @@ def test_catalog_check_contains_unexpected_errors(tmp_path, monkeypatch):
 
 
 def test_run_checks_includes_playwright_and_profile(tmp_path):
-    from application.doctor import run_checks
-    from core.config import Settings
+    from suno_browser_agent.application.doctor import run_checks
+    from suno_browser_agent.core.config import Settings
 
     settings = Settings(app_data_dir=tmp_path / "app", output_dir=tmp_path / "out")
     names = [r.name for r in run_checks(settings)]

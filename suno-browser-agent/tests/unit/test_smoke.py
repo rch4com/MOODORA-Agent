@@ -1,4 +1,4 @@
-from core import __version__
+from suno_browser_agent.core import __version__
 
 
 def test_version():
@@ -6,9 +6,9 @@ def test_version():
 
 
 def test_packages_importable():
-    import application
-    import browser
-    import persistence
-    import tools
+    import suno_browser_agent.application as application
+    import suno_browser_agent.browser as browser
+    import suno_browser_agent.persistence as persistence
+    import suno_browser_agent.tools as tools
 
     assert all([application, browser, persistence, tools])

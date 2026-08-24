@@ -4,10 +4,10 @@ import json
 
 import pytest
 
-from application.app_context import AppContext
-from application.worker import JobWorker
-from core.config import Settings
-from core.types import JobState, JobType
+from suno_browser_agent.application.app_context import AppContext
+from suno_browser_agent.application.worker import JobWorker
+from suno_browser_agent.core.config import Settings
+from suno_browser_agent.core.types import JobState, JobType
 
 
 def _ctx(tmp_path) -> AppContext:
@@ -43,8 +43,8 @@ def ctx(tmp_path, monkeypatch):
 
 
 async def test_worker_parks_on_login_required(ctx, monkeypatch):
-    import application.worker as worker_module
-    from browser.pages.login_page import SessionProbe
+    import suno_browser_agent.application.worker as worker_module
+    from suno_browser_agent.browser.pages.login_page import SessionProbe
 
     async def fake_probe(page, catalog):
         return SessionProbe("no", "login")
@@ -60,8 +60,8 @@ async def test_worker_parks_on_login_required(ctx, monkeypatch):
 
 
 async def test_worker_advances_past_login_check_when_logged_in(ctx, monkeypatch):
-    import application.worker as worker_module
-    from browser.pages.login_page import SessionProbe
+    import suno_browser_agent.application.worker as worker_module
+    from suno_browser_agent.browser.pages.login_page import SessionProbe
 
     async def fake_probe(page, catalog):
         return SessionProbe("yes", None)
@@ -91,10 +91,10 @@ async def test_worker_advances_past_login_check_when_logged_in(ctx, monkeypatch)
 
 
 async def test_resumed_job_is_picked_up_by_run_loop(ctx, monkeypatch):
-    import application.worker as worker_module
+    import suno_browser_agent.application.worker as worker_module
     from unittest.mock import AsyncMock
 
-    from browser.pages.login_page import SessionProbe
+    from suno_browser_agent.browser.pages.login_page import SessionProbe
 
     calls = {"n": 0}
 
@@ -133,7 +133,7 @@ async def test_resumed_job_is_picked_up_by_run_loop(ctx, monkeypatch):
 
 
 async def test_worker_fails_job_on_unexpected_error(ctx, monkeypatch):
-    import application.worker as worker_module
+    import suno_browser_agent.application.worker as worker_module
 
     async def boom_probe(page, catalog):
         raise RuntimeError("weird")
@@ -172,7 +172,7 @@ async def test_run_loop_survives_process_level_failure(ctx, monkeypatch):
 
 
 async def test_watch_schedules_poll_and_times_out(ctx, monkeypatch):
-    import application.worker as worker_module
+    import suno_browser_agent.application.worker as worker_module
 
     class _EmptyFeed:
         def __init__(self, page, catalog):
@@ -213,7 +213,7 @@ async def test_watch_schedules_poll_and_times_out(ctx, monkeypatch):
 
 
 async def test_waiting_job_polls_at_interval_not_tight_loop(ctx, monkeypatch):
-    import application.worker as worker_module
+    import suno_browser_agent.application.worker as worker_module
 
     calls = {"n": 0}
 
@@ -255,7 +255,7 @@ async def test_waiting_job_polls_at_interval_not_tight_loop(ctx, monkeypatch):
 
 async def test_second_waiting_job_still_polled_after_first_advances(ctx, monkeypatch):
     """복수 WAITING Job 폴 체인 단절 회귀: A가 전진해도 B는 계속 폴링받아야 한다."""
-    import application.worker as worker_module
+    import suno_browser_agent.application.worker as worker_module
 
     class _CompleteFeed:
         def __init__(self, page, catalog):
@@ -334,8 +334,8 @@ async def test_second_waiting_job_still_polled_after_first_advances(ctx, monkeyp
 
 
 async def test_worker_notifies_on_user_action(ctx, monkeypatch):
-    import application.worker as worker_module
-    from browser.pages.login_page import SessionProbe
+    import suno_browser_agent.application.worker as worker_module
+    from suno_browser_agent.browser.pages.login_page import SessionProbe
 
     events = []
 
@@ -379,8 +379,8 @@ class _PageRuntime(_FakeRuntimeForWorker):
 
 
 def _failing_probe_worker(ctx, monkeypatch, notifier=None):
-    import application.worker as worker_module
-    from core.exceptions import NavigationError
+    import suno_browser_agent.application.worker as worker_module
+    from suno_browser_agent.core.exceptions import NavigationError
 
     async def boom_probe(page, catalog):
         raise NavigationError(

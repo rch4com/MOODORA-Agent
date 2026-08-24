@@ -1,9 +1,9 @@
 import pytest
 
-from core.types import JobState, JobType
-from persistence.database import connect
-from persistence.models import Job
-from persistence.repositories import JobRepository
+from suno_browser_agent.core.types import JobState, JobType
+from suno_browser_agent.persistence.database import connect
+from suno_browser_agent.persistence.models import Job
+from suno_browser_agent.persistence.repositories import JobRepository
 
 
 @pytest.fixture
@@ -78,7 +78,7 @@ def test_list_jobs_filters_by_state(repo):
 
 
 def test_read_errors_wrapped_as_persistence_error(tmp_path):
-    from core.exceptions import PersistenceError
+    from suno_browser_agent.core.exceptions import PersistenceError
     conn = connect(tmp_path / "agent.sqlite3")
     repo = JobRepository(conn)
     conn.close()
@@ -97,8 +97,8 @@ def test_save_with_event_is_atomic_on_failure(tmp_path):
     repo.create_with_event(job)
     assert [e["event_type"] for e in repo.events(job.id)] == ["created"]
     conn.close()
-    from core.exceptions import PersistenceError
-    from core.types import JobState
+    from suno_browser_agent.core.exceptions import PersistenceError
+    from suno_browser_agent.core.types import JobState
     with pytest.raises(PersistenceError):
         repo.save_with_event(job, "state_changed", JobState.DRAFT, JobState.QUEUED)
 

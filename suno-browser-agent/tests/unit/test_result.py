@@ -1,5 +1,5 @@
-from core.exceptions import CaptchaRequiredError
-from core.result import UserAction, fail, ok
+from suno_browser_agent.core.exceptions import CaptchaRequiredError
+from suno_browser_agent.core.result import UserAction, fail, ok
 
 
 def test_ok_envelope_shape():

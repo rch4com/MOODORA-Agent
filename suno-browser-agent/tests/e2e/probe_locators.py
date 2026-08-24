@@ -21,12 +21,12 @@ import os
 import pathlib
 import sys
 
-# tests/e2e/ 에서 직접 실행해도 패키지 임포트가 되도록 패키지 루트를 경로에 추가한다.
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+# tests/e2e/ 에서 직접 실행해도 임포트가 되도록 src/를 경로에 추가한다.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "src"))
 
-from application.app_context import AppContext  # noqa: E402
-from browser.pages.base_page import resolve  # noqa: E402
-from core.config import Settings  # noqa: E402
+from suno_browser_agent.application.app_context import AppContext  # noqa: E402
+from suno_browser_agent.browser.pages.base_page import resolve  # noqa: E402
+from suno_browser_agent.core.config import Settings  # noqa: E402
 
 CREATE_URL = "https://suno.com/create"
 

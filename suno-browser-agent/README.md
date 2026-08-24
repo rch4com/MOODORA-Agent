@@ -16,6 +16,13 @@
 - 개발: `python main.py mcp` (stdio MCP 서버), `python main.py doctor`
 - 설치 후: `my-suno-agent mcp`
 
+## 구조
+
+소스는 `src/suno_browser_agent/` 단일 패키지(src-layout)다. 계층(core·application·
+browser·persistence·tools·notifications)과 `resources/`가 모두 이 패키지 안에 있어
+wheel은 최상위 이름 하나(`suno_browser_agent`)만 싣는다. 루트의 `main.py`는 저장소를
+설치하지 않고 돌릴 때 `src/`를 임포트 경로에 넣어주는 개발용 런처다.
+
 ## 실패 진단 (2차 요구사항 §21.3)
 
 UI 자동화 실패로 Job이 FAILED가 되면 `diagnostic_id`를 발급하고
@@ -31,8 +38,6 @@ UI 자동화 실패로 Job이 FAILED가 되면 `diagnostic_id`를 발급하고
 
 ## 후속 하드닝 (MVP 이후)
 
-- 전체 src-layout 단일 패키지(`suno_browser_agent`) 마이그레이션 — 현재는 flat
-  패키지 구성으로, site-packages 최상위 이름 충돌을 피하려면 재구성 필요.
 - ProfileLock을 열린 핸들 기반 OS 파일 잠금으로 강화 (stale 동시 회수 잔여 창 봉쇄).
 - CI 전역 타임아웃(pytest-timeout) 도입 검토.
 - Playwright Trace 수집('고급 진단 설정 시' 항목)과 진단 패키지 내보내기 도구.

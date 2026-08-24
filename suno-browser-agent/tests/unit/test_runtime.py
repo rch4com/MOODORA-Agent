@@ -1,10 +1,10 @@
 import pytest
 
-import browser.runtime as runtime_module
-from browser.profile_manager import ProfileLock
-from browser.runtime import BrowserRuntime
-from core.config import Settings
-from core.exceptions import BrowserLaunchError
+import suno_browser_agent.browser.runtime as runtime_module
+from suno_browser_agent.browser.profile_manager import ProfileLock
+from suno_browser_agent.browser.runtime import BrowserRuntime
+from suno_browser_agent.core.config import Settings
+from suno_browser_agent.core.exceptions import BrowserLaunchError
 
 
 def _settings(tmp_path) -> Settings:

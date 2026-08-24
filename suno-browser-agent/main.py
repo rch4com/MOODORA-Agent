@@ -1,83 +1,16 @@
-"""CLI 진입점: python main.py <version|doctor|mcp>"""
+"""개발용 실행 런처: python main.py <version|doctor|mcp|browser|profile>.
 
-import argparse
+설치본은 pyproject의 콘솔 스크립트(`my-suno-agent`)로 실행한다. 이 파일은
+저장소를 설치하지 않고 바로 돌릴 때 src/를 임포트 경로에 넣어주는 얇은
+위임자이며, 명령 처리는 전부 suno_browser_agent.cli에 있다.
+"""
 
-from core import __version__
+import sys
+from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="my-suno-agent")
-    sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("version", help="버전 출력")
-    sub.add_parser("doctor", help="환경 점검")
-    sub.add_parser("mcp", help="stdio MCP 서버 실행")
-    sub.add_parser("browser", help="브라우저 열기").add_argument("action", choices=["open"])
-    profile_parser = sub.add_parser("profile", help="프로필 관리")
-    profile_parser.add_argument("action", choices=["reset"])
-    profile_parser.add_argument("--yes", action="store_true")
-    args = parser.parse_args(argv)
-
-    if args.command == "version":
-        print(__version__)
-        return 0
-
-    if args.command == "doctor":
-        from application.doctor import run_checks
-        from core.config import Settings
-
-        results = run_checks(Settings.default())
-        for r in results:
-            mark = "OK " if r.ok else "FAIL"
-            print(f"[{mark}] {r.name}: {r.detail}")
-        return 0 if all(r.ok for r in results) else 1
-
-    if args.command == "mcp":
-        from core.config import Settings
-        from core.logging import setup_logging
-        from core.server import build_server
-
-        settings = Settings.default()
-        setup_logging(settings.log_dir)
-        build_server(settings).run()  # stdio; stdout은 MCP 프로토콜 전용 (복구는 조립 내부에서 수행)
-        return 0
-
-    if args.command == "browser" and args.action == "open":
-        import asyncio
-        from application.app_context import AppContext
-        from core.config import Settings
-
-        settings = Settings.default()
-        ctx = AppContext.build(settings)
-
-        async def _open_and_wait() -> None:
-            await ctx.sessions.open_browser()
-            try:
-                input("브라우저를 닫으려면 Enter를 누르세요...")
-            finally:
-                # Ctrl+C·EOF 등 대기 중 예외에도 브라우저·프로필 락을 정리한다.
-                await ctx.runtime.stop()
-
-        # 단일 이벤트 루프에서 열기·대기·닫기를 모두 수행한다 — BrowserRuntime의
-        # asyncio.Lock은 최초 사용 루프에 귀속되므로, asyncio.run()을 두 번
-        # 호출하면 stop()에서 "다른 이벤트 루프에 귀속됨" 오류가 난다.
-        asyncio.run(_open_and_wait())
-        return 0
-
-    if args.command == "profile" and args.action == "reset":
-        import shutil
-        from core.config import Settings
-
-        settings = Settings.default()
-        if not args.yes:
-            print("프로필을 삭제하려면 --yes를 붙이세요")
-            return 1
-        if settings.profile_dir.exists():
-            shutil.rmtree(settings.profile_dir)
-        print(f"프로필 삭제됨: {settings.profile_dir}")
-        return 0
-
-    return 2
-
+from suno_browser_agent.cli import main  # noqa: E402
 
 if __name__ == "__main__":
     raise SystemExit(main())

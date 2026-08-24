@@ -1,9 +1,9 @@
 import pytest
 
-from application.app_context import AppContext
-from application.recovery_service import RecoveryService
-from core.config import Settings
-from core.types import JobState, JobType
+from suno_browser_agent.application.app_context import AppContext
+from suno_browser_agent.application.recovery_service import RecoveryService
+from suno_browser_agent.core.config import Settings
+from suno_browser_agent.core.types import JobState, JobType
 
 
 @pytest.fixture
@@ -55,7 +55,7 @@ def test_context_exposes_recovery(ctx):
 
 
 def test_approved_awaiting_job_clears_approval_on_requeue(ctx):
-    from persistence.models import utcnow
+    from suno_browser_agent.persistence.models import utcnow
 
     job = _job_at(ctx, JobState.AWAITING_APPROVAL)
     job.approved_at = utcnow()

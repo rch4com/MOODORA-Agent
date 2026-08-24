@@ -1,5 +1,5 @@
-from application.session_service import NullSessionService
-from tools.info_tools import list_capabilities
+from suno_browser_agent.application.session_service import NullSessionService
+from suno_browser_agent.tools.info_tools import list_capabilities
 
 
 async def test_null_capabilities_envelope():
@@ -12,7 +12,7 @@ async def test_null_capabilities_envelope():
 
 
 async def test_tool_wraps_errors():
-    from core.exceptions import BrowserLaunchError
+    from suno_browser_agent.core.exceptions import BrowserLaunchError
 
     class Exploding:
         async def detect_capabilities(self):

@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from core.config import Settings
-from core.exceptions import ConfigurationError
+from suno_browser_agent.core.config import Settings
+from suno_browser_agent.core.exceptions import ConfigurationError
 
 
 def make(tmp_path, **kwargs) -> Settings:

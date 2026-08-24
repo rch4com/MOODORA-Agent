@@ -3,10 +3,10 @@ from pathlib import Path
 
 import pytest
 
-from application.app_context import AppContext
-from application.worker import JobWorker
-from core.config import Settings
-from core.types import JobState, JobType
+from suno_browser_agent.application.app_context import AppContext
+from suno_browser_agent.application.worker import JobWorker
+from suno_browser_agent.core.config import Settings
+from suno_browser_agent.core.types import JobState, JobType
 from tests.contract.conftest import fixture_uri
 
 pytestmark = pytest.mark.contract
@@ -37,8 +37,8 @@ class _ContractRuntime:
 
 @pytest.fixture
 def ctx(tmp_path, browser_page, monkeypatch):
-    import application.worker as worker_module
-    from browser.pages.login_page import SessionProbe
+    import suno_browser_agent.application.worker as worker_module
+    from suno_browser_agent.browser.pages.login_page import SessionProbe
 
     # Mock probe to skip login check on fixture page
     async def fake_probe(page, catalog):
@@ -70,7 +70,7 @@ async def test_simple_flow_submits_once_after_approval(ctx):
     assert parked.state == JobState.AWAITING_APPROVAL  # 승인 대기 주차
 
     # 승인 후 이어서 처리
-    from persistence.models import utcnow
+    from suno_browser_agent.persistence.models import utcnow
 
     job = ctx.repo.get(job.id)
     job.approved_at = utcnow()

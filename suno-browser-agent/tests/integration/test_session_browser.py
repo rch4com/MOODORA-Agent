@@ -1,9 +1,9 @@
 import pytest
 
-from application.session_service import BrowserSessionService
-from browser.locator_catalog import LocatorCatalog
-from browser.runtime import BrowserRuntime
-from core.config import Settings
+from suno_browser_agent.application.session_service import BrowserSessionService
+from suno_browser_agent.browser.locator_catalog import LocatorCatalog
+from suno_browser_agent.browser.runtime import BrowserRuntime
+from suno_browser_agent.core.config import Settings
 from tests.contract.conftest import fixture_uri
 
 

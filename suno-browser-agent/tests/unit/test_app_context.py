@@ -1,5 +1,5 @@
-from application.app_context import AppContext
-from core.config import Settings
+from suno_browser_agent.application.app_context import AppContext
+from suno_browser_agent.core.config import Settings
 
 
 def _settings(tmp_path) -> Settings:
@@ -16,7 +16,7 @@ def test_build_shares_single_repo(tmp_path):
 def test_build_uses_catalog_version(tmp_path):
     ctx = AppContext.build(_settings(tmp_path))
     job = ctx.job_service.create_job(
-        __import__("core.types", fromlist=["JobType"]).JobType.GENERATE,
+        __import__("suno_browser_agent.core.types", fromlist=["JobType"]).JobType.GENERATE,
         {"prompt": "x"},
     )
     assert job.locator_catalog_version == ctx.catalog.version

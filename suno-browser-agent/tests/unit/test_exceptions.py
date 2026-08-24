@@ -1,4 +1,4 @@
-from core.exceptions import (
+from suno_browser_agent.core.exceptions import (
     CaptchaRequiredError,
     InvalidStateTransitionError,
     LoginRequiredError,

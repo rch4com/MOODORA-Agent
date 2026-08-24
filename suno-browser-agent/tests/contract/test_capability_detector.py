@@ -1,7 +1,7 @@
 import pytest
 
-from browser.capability_detector import detect
-from browser.locator_catalog import LocatorCatalog
+from suno_browser_agent.browser.capability_detector import detect
+from suno_browser_agent.browser.locator_catalog import LocatorCatalog
 from tests.contract.conftest import fixture_uri
 
 pytestmark = pytest.mark.contract

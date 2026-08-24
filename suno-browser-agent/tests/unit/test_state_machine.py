@@ -1,8 +1,8 @@
 import pytest
 
-from application.state_machine import can_transition, ensure_transition
-from core.exceptions import InvalidStateTransitionError
-from core.types import JobState as S
+from suno_browser_agent.application.state_machine import can_transition, ensure_transition
+from suno_browser_agent.core.exceptions import InvalidStateTransitionError
+from suno_browser_agent.core.types import JobState as S
 
 
 def test_happy_path_transitions_are_allowed():

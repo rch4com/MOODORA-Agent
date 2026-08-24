@@ -1,8 +1,8 @@
 import pytest
 
-from browser.locator_catalog import LocatorCatalog
-from browser.pages.base_page import exists, find
-from core.exceptions import LocatorAmbiguousError, LocatorNotFoundError
+from suno_browser_agent.browser.locator_catalog import LocatorCatalog
+from suno_browser_agent.browser.pages.base_page import exists, find
+from suno_browser_agent.core.exceptions import LocatorAmbiguousError, LocatorNotFoundError
 from tests.contract.conftest import fixture_uri
 
 pytestmark = pytest.mark.contract

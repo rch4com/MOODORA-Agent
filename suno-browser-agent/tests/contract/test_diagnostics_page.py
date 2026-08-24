@@ -2,7 +2,7 @@
 
 import pytest
 
-from browser.diagnostics import SCREENSHOT_NAME, capture_page
+from suno_browser_agent.browser.diagnostics import SCREENSHOT_NAME, capture_page
 from tests.contract.conftest import fixture_uri
 
 pytestmark = pytest.mark.contract

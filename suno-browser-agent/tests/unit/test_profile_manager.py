@@ -4,8 +4,8 @@ import sys
 
 import pytest
 
-from browser.profile_manager import ProfileLock
-from core.exceptions import BrowserProfileLockedError
+from suno_browser_agent.browser.profile_manager import ProfileLock
+from suno_browser_agent.core.exceptions import BrowserProfileLockedError
 
 
 def test_acquire_creates_lock_with_own_pid(tmp_path):
@@ -67,7 +67,7 @@ def test_lost_creation_race_maps_to_locked_error(tmp_path, monkeypatch):
     def losing_open(*args, **kwargs):
         raise FileExistsError
 
-    monkeypatch.setattr("browser.profile_manager.os.open", losing_open)
+    monkeypatch.setattr("suno_browser_agent.browser.profile_manager.os.open", losing_open)
     with pytest.raises(BrowserProfileLockedError):
         lock.acquire()
 

@@ -1,14 +1,14 @@
 import pytest
 
-from application.job_service import JobService
-from core.exceptions import (
+from suno_browser_agent.application.job_service import JobService
+from suno_browser_agent.core.exceptions import (
     CaptchaRequiredError,
     InvalidStateTransitionError,
     SubmitStateUnknownError,
 )
-from core.types import JobState, JobType
-from persistence.database import connect
-from persistence.repositories import JobRepository
+from suno_browser_agent.core.types import JobState, JobType
+from suno_browser_agent.persistence.database import connect
+from suno_browser_agent.persistence.repositories import JobRepository
 
 
 @pytest.fixture
@@ -96,8 +96,8 @@ def test_error_fields_cleared_after_user_action_resolved(service):
 
 
 def test_transition_failure_restores_memory_state(tmp_path):
-    from persistence.database import connect
-    from persistence.repositories import JobRepository
+    from suno_browser_agent.persistence.database import connect
+    from suno_browser_agent.persistence.repositories import JobRepository
 
     conn = connect(tmp_path / "atomic.sqlite3")
     svc = JobService(
@@ -105,7 +105,7 @@ def test_transition_failure_restores_memory_state(tmp_path):
     )
     job = svc.create_job(JobType.GENERATE, {"prompt": "x"})
     conn.close()
-    from core.exceptions import PersistenceError
+    from suno_browser_agent.core.exceptions import PersistenceError
 
     with pytest.raises(PersistenceError):
         svc.transition(job, JobState.STARTING_BROWSER)
@@ -124,7 +124,7 @@ def test_every_state_change_has_matching_event(service):
     ]
 
 
-from application.state_machine import RESUMABLE_STATES
+from suno_browser_agent.application.state_machine import RESUMABLE_STATES
 
 _PIPELINE_PATH = [
     JobState.STARTING_BROWSER, JobState.CHECKING_LOGIN, JobState.NAVIGATING,
@@ -171,8 +171,8 @@ def test_resume_state_cleared_on_pause_exit(service):
 
 
 def test_submit_mark_restores_on_persistence_failure(tmp_path):
-    from persistence.database import connect
-    from persistence.repositories import JobRepository
+    from suno_browser_agent.persistence.database import connect
+    from suno_browser_agent.persistence.repositories import JobRepository
 
     conn = connect(tmp_path / "submit.sqlite3")
     svc = JobService(
@@ -180,7 +180,7 @@ def test_submit_mark_restores_on_persistence_failure(tmp_path):
     )
     job = svc.create_job(JobType.GENERATE, {"prompt": "x"})
     conn.close()
-    from core.exceptions import PersistenceError
+    from suno_browser_agent.core.exceptions import PersistenceError
 
     with pytest.raises(PersistenceError):
         svc.mark_submit_attempted(job)
@@ -201,7 +201,7 @@ def test_error_fields_preserved_on_failed_exit(service):
 
 
 def test_error_fields_replaced_by_new_error_on_exit(service):
-    from core.exceptions import NavigationError
+    from suno_browser_agent.core.exceptions import NavigationError
 
     job = service.create_job(JobType.GENERATE, {"prompt": "x"})
     service.transition(job, JobState.STARTING_BROWSER)

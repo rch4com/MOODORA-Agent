@@ -1,4 +1,4 @@
-from browser.client import SunoBrowserClient
+from suno_browser_agent.browser.client import SunoBrowserClient
 
 
 class _StubClient:

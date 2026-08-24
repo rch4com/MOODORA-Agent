@@ -1,10 +1,10 @@
 import pytest
 
-from application.job_service import JobService
-from core.types import JobState, JobType
-from persistence.database import connect
-from persistence.repositories import JobRepository
-from tools.task_tools import cancel_task, get_task, job_summary, list_tasks
+from suno_browser_agent.application.job_service import JobService
+from suno_browser_agent.core.types import JobState, JobType
+from suno_browser_agent.persistence.database import connect
+from suno_browser_agent.persistence.repositories import JobRepository
+from suno_browser_agent.tools.task_tools import cancel_task, get_task, job_summary, list_tasks
 
 
 @pytest.fixture

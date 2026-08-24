@@ -1,7 +1,7 @@
 import logging
 import sys
 
-from core.logging import setup_logging
+from suno_browser_agent.core.logging import setup_logging
 
 
 def test_logging_never_uses_stdout(tmp_path):

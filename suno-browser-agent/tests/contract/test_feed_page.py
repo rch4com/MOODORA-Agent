@@ -1,7 +1,7 @@
 import pytest
 
-from browser.locator_catalog import LocatorCatalog
-from browser.pages.feed_page import FeedPage
+from suno_browser_agent.browser.locator_catalog import LocatorCatalog
+from suno_browser_agent.browser.pages.feed_page import FeedPage
 from tests.contract.conftest import fixture_uri
 
 pytestmark = pytest.mark.contract
