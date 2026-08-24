@@ -427,3 +427,7 @@ FodyWeavers.xsd
 *.msix
 *.msm
 *.msp
+# 로컬 에이전트 도구 상태 (저장소 공유 대상 아님)
+.claude/skills
+.omc/
+.claude/settings.local.json
