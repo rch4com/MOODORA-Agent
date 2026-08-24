@@ -16,6 +16,29 @@
 - 개발: `python main.py mcp` (stdio MCP 서버), `python main.py doctor`
 - 설치 후: `my-suno-agent mcp`
 
+## doctor (2차 요구사항 §28)
+
+`my-suno-agent doctor`(개발 시 `python main.py doctor`)는 크레딧 소모 없이 환경을
+점검하고, 하나라도 실패하면 종료 코드 1을 낸다.
+
+| 점검 | 내용 |
+|---|---|
+| `runtime` | Python·앱 버전 (Python 3.12 이상) |
+| `app_data_dir`·`output_dir`·`profile_dir` | 경로 생성과 쓰기 권한 |
+| `sqlite` | DB 연결과 스키마 프로비저닝 |
+| `locator_catalog` | 카탈로그 파싱과 버전 |
+| `playwright_browser` | Chromium 설치 여부 |
+| `mcp_stdio` | stdio 서버 조립 가능 여부 |
+| `suno_reachable` | suno.com 도달 여부 (HTTP 상태 코드만) |
+| `login_state` | 프로필 쿠키 저장소로 세션 흔적 추정 |
+
+- `mcp_stdio`는 서버를 기동하지 않는다. 실조립은 재시작 복구(Job 상태 변경)를
+  수반하므로 doctor는 부작용 없는 범위만 확인한다.
+- `login_state`는 브라우저를 켜지 않는 **추정**이다. 세션 만료 여부까지 보려면
+  `my-suno-agent browser open`으로 직접 확인한다.
+- §28의 "Credential Manager 접근"은 점검 대상이 없다 — `CredentialStore`는 Suno가
+  직접 ID·비밀번호 로그인을 제공할 때만 켜는 선택 기능(§8.2)이라 미도입 상태다.
+
 ## 구조
 
 소스는 `src/suno_browser_agent/` 단일 패키지(src-layout)다. 계층(core·application·

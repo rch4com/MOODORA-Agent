@@ -1,11 +1,18 @@
 """CLI 진입점: python main.py <version|doctor|mcp>"""
 
 import argparse
+import sys
 
 from suno_browser_agent.core import __version__
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Windows 콘솔(cp949 등)이 표현하지 못하는 문자가 섞여도 진단 출력이 죽지
+    # 않게 한다. 인코딩은 그대로 두고 오류 처리만 바꾼다 — MCP stdout은 SDK가
+    # 별도 UTF-8 래퍼로 감싸므로 프로토콜에는 영향이 없다.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+
     parser = argparse.ArgumentParser(prog="my-suno-agent")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("version", help="버전 출력")
